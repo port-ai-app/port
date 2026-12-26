@@ -2,7 +2,7 @@
 name: release
 description: Cut a release end to end — work out the next version from what has merged since the last release and confirm it with the operator, open the release pull request with a ticket-led changelog, then watch for it to merge (the moment the release actually ships) and draft a GitHub release and tag as changelog and provenance, with short user-facing notes, approval-gated. Manual only. Usage: /port:release
 disable-model-invocation: true
-allowed-tools: Read, Edit, Write, AskUserQuestion, ScheduleWakeup, Bash(git *), Bash(gh *), Bash(node *)
+allowed-tools: Read, Edit, Write, AskUserQuestion, ScheduleWakeup, Bash(git *), Bash(gh *), Bash(port-push *), Bash(node *)
 ---
 
 # Release — cut a version
@@ -175,7 +175,7 @@ Guard: only run Phase A if the working tree is clean (`git status --porcelain` e
    ```bash
    git add -u
    git commit -F .temp/commit-msg.txt
-   git push origin HEAD:refs/heads/bump/v<version>
+   port-push bump/v<version>
    ```
 
    The tree was clean and detached onto `origin/<integration>` (step 1), so `git add -u` stages exactly what step 2 changed, including any other tracked file `versionCommand` wrote.
@@ -221,7 +221,7 @@ The body is **minimal**: short bullets, **ticket number first**. No paragraphs, 
    gh pr list --repo <repo> --base <production> --head <integration> --state open --json number --jq '.[0].number'
    ```
 
-   None open → `gh pr create --repo <repo> --base <production> --head <integration> --title "Release v<version>" --body-file .temp/release-pr.md --assignee "@me"`. One open → `gh pr edit <n> --repo <repo> --title "Release v<version>" --body-file .temp/release-pr.md`.
+   None open → `gh pr create --repo <repo> --base <production> --head <integration> --title "Release v<version>" --body-file .temp/release-pr.md --assignee "<operator>"`, where `<operator>` is the login after `operator @` in the output of `gh port-identity`. One open → `gh pr edit <n> --repo <repo> --title "Release v<version>" --body-file .temp/release-pr.md`.
 
    **The title must keep the `Release v<version>` form** — case 2 above reads the version back out of it.
 

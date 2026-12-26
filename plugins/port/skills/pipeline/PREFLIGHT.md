@@ -16,9 +16,11 @@ git cat-file -e <ref>:.claude/port.config.json
 
 A literal `HEAD` from the first command means detached — report the short sha instead. Take the **first 10** refs from the second command and test each directly with the third — one command per call, never a shell loop — rather than asking where the file was last *edited*, which answers a different question and breaks across a rebase. Emit the matching **UX states** message, naming the actual bound checked (`none of the <n> local branches I checked`, never "every ref I can see"), and **stop — no tick, no dispatch, no `ScheduleWakeup`,** with the checked-out branch unchanged: the guard hook denies `git checkout`/`git switch` from this session (see `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Cockpit rules"), so switching branches is never a route out — the only exits are checking out a branch that carries the config, or `/port:init`.
 
+**Step 1.5 — identity.** Run `gh port-identity`. It prints `port-agent[bot] on <owner/name>, operator @<login>`: keep `<login>` as the operator login, which step 8 writes to the tick state. Any failure is a hard stop, with no tick and no `ScheduleWakeup`. A line starting `gh: no port token.` shows **Not signed in** below, with the rest of that line as the reason. Anything else, such as `unknown command`, shows **Wrapper missing**.
+
 **Step 2 — permissions.** Read `<root>/.claude/settings.json`. Missing, unparseable, or `permissions.allow` absent or empty → warn with the matching **UX states** message and ask (`AskUserQuestion`): **Stop (recommended)** / **Start anyway**. Stop → end the session with no wakeup. Start anyway → continue, and never re-ask this session. The override exists because permissions can legitimately be granted at user scope, in `~/.claude/settings.json`, which this session cannot read — a hard stop would strand a valid setup on evidence it cannot gather. **Keep this read's `extraKnownMarketplaces`** — step 4's pin-agreement check compares against it, so there is no second read of this file.
 
-Read `permissions.defaultMode` from the same file, for step 3's report. **Warn only when it is `acceptEdits`, `bypassPermissions`, or `auto`** — see the matching **UX states** message — and say in the same clause that a launch flag overrides this setting and cannot be read from inside the session. `default`, or the key absent (the harness's own default is `default`), needs no warning.
+Read `permissions.defaultMode` from the same file, for step 3's report. **Warn only when it is `acceptEdits`, `bypassPermissions`, or `auto`** — see the matching **UX states** message — and say in the same clause that a launch flag overrides this setting and cannot be read from inside the session. `default`, or the key absent (the harness's own default is `default`), needs no warning. When `permissions.allow` is present but lacks `Bash(port-push *)`, show **Old permissions** below and continue.
 
 **Step 3 — running plugin identity, by commit, not path.** A path under `~/.claude/plugins/cache/` is identical for every install regardless of which commit it holds — a directory-sourced plugin is *copied* into the cache at install time, so the path alone cannot tell a stale copy from the working tree it came from. Report the resolved commit and scope instead:
 
@@ -164,6 +166,7 @@ Every dispatch (see Dispatching) rewrites the item's entry with this session's i
 # Tick state — <repo>
 
 Repo: <repo>
+Operator: <login>
 Last tick:
 Scheduled:
 Cadence step: 0
@@ -209,6 +212,18 @@ If the file does not exist, baseline at `0`. Every field after this step is writ
 ## UX states (startup preflight)
 
 Exact copy, one message per state, `<…>` substituted:
+
+- **Not signed in** (hard stop):
+
+  > ⛔ port can't act on GitHub in `<repo>`: `<reason>`. Run `/port:sign-in`, then start me again.
+
+- **Wrapper missing** (hard stop):
+
+  > ⛔ `gh` here isn't port's wrapper, so agents would act as you. Start a new session. If this repeats, reinstall the plugin.
+
+- **Old permissions** (warn once, continue):
+
+  > ⚠️ `.claude/settings.json` doesn't allow `port-push`, so agents can't push. Run `/port:init` and choose **Reconcile**.
 
 - **Config absent or unparseable, other refs carry it** (hard stop):
 

@@ -29,13 +29,14 @@ Stop if this is not a git repository, or has no GitHub remote.
 
 **If a `port.config.json` exists at the repository root instead**, it predates the move into `.claude/`. Migrate it with `git mv port.config.json .claude/port.config.json` so history follows the file, say that you did, and continue into the **verify-only** pass below from the migrated config. Nothing reads the root location any more, so leaving it there would silently break every agent.
 
-**If `.claude/port.config.json` already exists, this repository is already configured — run verify-only.** Read-only, writes nothing, and stops unless the operator chooses otherwise. First run `node "${CLAUDE_PLUGIN_ROOT}/tools/config.mjs" check` and report its line. Then report five facts:
+**If `.claude/port.config.json` already exists, this repository is already configured — run verify-only.** Read-only, writes nothing, and stops unless the operator chooses otherwise. First run `node "${CLAUDE_PLUGIN_ROOT}/tools/config.mjs" check` and report its line. Then report six facts:
 
 - **The committed marketplace entry** — `.claude/settings.json`'s `extraKnownMarketplaces.port`: present, `source.ref` set, `autoUpdate: true`.
 - **The committed `ref` against the newest release** — resolve the newest published tag with step 4's own `gh api repos/port-ai-app/port/releases/latest --jq .tag_name` and its fallback rules, and compare it to the committed `ref`.
 - **This machine against the committed pin** — §9.5's machine facts, read-only; nothing is written from here.
 - **Label colours** — how many pipeline labels still carry a colour listed in their `previousColors`, read once with `gh label list --json name,color --limit 200`, with each label's name resolved from config. A label on any other colour is the repository's own and is not counted.
 - **The label vocabulary** — the keys under `labels` in the config. Only `port` and `needsYou` (or none) reports "Labels: app (7)". Any other key reports "Labels: old set (17). Migrating moves this repository to the 7 app labels."
+- **The push permissions** — whether `.claude/settings.json` allows `Bash(port-push *)` and denies `git push` in Bash and `gh` and `git push` in PowerShell, as `${CLAUDE_PLUGIN_ROOT}/templates/permissions.base.json` lists them. When any is missing, name it and recommend **Reconcile**.
 
 Then ask one `AskUserQuestion` (header `Already configured`):
 
@@ -182,7 +183,7 @@ Drop `enabledPlugins` or `extraKnownMarketplaces` entirely and you have **uninst
 
 Then, within the two lists you do own:
 
-- Substitute `{{integration}}` and `{{production}}` into the push-deny rules, and `{{packageManager}}` into the package-manager entries. **If the repository has no package manager, drop those entries**, and **if `branches.production` is null, drop its three `{{production}}` push-deny entries the same way** — never leave a literal placeholder, since an unsubstituted pattern matches nothing and silently grants nothing.
+- Substitute `{{packageManager}}` into the package-manager entries. **If the repository has no package manager, drop those entries** — never leave a literal placeholder, since an unsubstituted pattern matches nothing and silently grants nothing.
 - Append `extraAllow` to the allow list.
 - **Union with what is already there. Never drop an existing entry**, even one that looks redundant; it may be load-bearing for something outside the pipeline.
 - Deduplicate exact repeats.
@@ -345,7 +346,7 @@ Summarize: the config written, permissions added versus already present, labels 
 
 **Report what step 3.5 found.** No `CLAUDE.md` at all → say every overridable category runs on the port default. Otherwise → list every `port-overrides` entry written this run with the port default it replaced, and every line refused with its reason.
 
-Then state the manual steps explicitly. Chiefly:
+Then state the manual steps explicitly. First: run `/port:sign-in`, then start a new session. Agents act on GitHub only as port-agent[bot], so nothing works signed out. Chiefly:
 
 > **The approval gate is advisory until you make it a required check.** Add `run-approval-check` as a required status check in a branch ruleset on `<integration>`. I have not done this: it is an administrative change, hard to reverse, and it can block every merge if misconfigured.
 

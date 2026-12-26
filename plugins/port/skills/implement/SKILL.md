@@ -53,7 +53,7 @@ gh pr view <n> --repo <repo> --json labels,headRefName,baseRefName,title,body
   gh issue view <n> --repo <repo> --json labels,assignees,title,body
   ```
 
-  At `<labels.implementing>` with no open pull request → **impl mode** (`${CLAUDE_PLUGIN_ROOT}/agents/impl-agent.md`). **Record the issue's assignee login** (`@me` if none) — the pull request must carry it.
+  At `<labels.implementing>` with no open pull request → **impl mode** (`${CLAUDE_PLUGIN_ROOT}/agents/impl-agent.md`). **Record the issue's assignee login** (the operator login `gh port-identity` prints, if none) — the pull request must carry it.
 
   **At `<labels.reviewing>`** (`<n>` is the ticket, not a pull request number — `gh pr view <n>` above found nothing at `<labels.revising>` because `<n>` is not itself a pull request) — look up its open pull request:
 

@@ -1,7 +1,7 @@
 ---
 name: pipeline
 description: Interactive pipeline cockpit — polls GitHub labels, dispatches background stage subagents, relays their questions, and runs the human gates conversationally. Haiku is recommended for the session — ticks are mechanical — but a skill cannot set the session model, so the operator's own choice stands; run in default permission mode. Usage: /port:pipeline
-allowed-tools: Bash(gh issue list *) Bash(gh issue view *) Bash(gh issue edit *) Bash(gh issue comment *) Bash(gh pr list *) Bash(gh pr view *) Bash(gh pr edit *) Bash(gh pr comment *) Bash(gh label list *) Bash(gh api graphql *) Bash(git rev-parse *) Bash(git branch *) Bash(git cat-file *) Bash(wc *) Bash(node *) Read Write Agent AskUserQuestion ScheduleWakeup SendMessage TaskList TaskStop
+allowed-tools: Bash(gh port-identity) Bash(gh issue list *) Bash(gh issue view *) Bash(gh issue edit *) Bash(gh issue comment *) Bash(gh pr list *) Bash(gh pr view *) Bash(gh pr edit *) Bash(gh pr comment *) Bash(gh label list *) Bash(gh api graphql *) Bash(git rev-parse *) Bash(git branch *) Bash(git cat-file *) Bash(wc *) Bash(node *) Read Write Agent AskUserQuestion ScheduleWakeup SendMessage TaskList TaskStop
 ---
 
 # Pipeline Cockpit
@@ -131,7 +131,7 @@ using a `<kind>` naming what the artifact is (e.g. `escalation`, `gate-cleared`,
 
 ## Ownership (multi-operator invariant)
 
-Labels say **what stage** an item is in; the GitHub **assignee** says **whose cockpit owns it** — so every query below is filtered to `--assignee "@me"`, and this cockpit acts only on its own operator's work. Two rules bind you: **act only on items assigned to you**, and **leave exactly one assignee** on an item you claim. Unassigned items are invisible to every cockpit by design — the **unowned sweep** is what keeps them diagnosable, and `work on #N` is what claims one. Full rationale: `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Multi-operator partitioning".
+Labels say **what stage** an item is in; the GitHub **assignee** says **whose cockpit owns it** — so every query below is filtered to `--assignee "<operator>"`, and this cockpit acts only on its own operator's work. `<operator>` is the login on the `Operator:` line of `.temp/tick-state.md`, which preflight step 1.5 reads from `gh port-identity`; `gh` here acts as port-agent[bot], so never ask GitHub who you are. Two rules bind you: **act only on items assigned to you**, and **leave exactly one assignee** on an item you claim. Unassigned items are invisible to every cockpit by design — the **unowned sweep** is what keeps them diagnosable, and `work on #N` is what claims one. Full rationale: `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Multi-operator partitioning".
 
 ## Numbering
 
@@ -376,7 +376,7 @@ Interpret intent, not literal syntax.
   ```
 
   Warn if any blockers are unmerged. Then:
-  - **Unassigned, or already only you** → proceed. Ask (AskUserQuestion): plan gate **Interactive** (review the plan — **the default for features**, so the human shapes the design before any code) or **Auto-approve** (only for small or bug-fix tickets), then add `<labels.port>` together with `--add-assignee "@me"`, and for auto-approve add the issue to the dispatch log's `autoPlan` list.
+  - **Unassigned, or already only you** → proceed. Ask (AskUserQuestion): plan gate **Interactive** (review the plan — **the default for features**, so the human shapes the design before any code) or **Auto-approve** (only for small or bug-fix tickets), then add `<labels.port>` together with `--add-assignee "<operator>"`, and for auto-approve add the issue to the dispatch log's `autoPlan` list.
   - **Assigned to someone else** → ask **before touching it**: **Take over** (remove them, add yourself, then proceed) or **Cancel** (change nothing — no labels, no assignee). Never a plain `--add-assignee` on top of another operator: two assignees means two cockpits both dispatch.
 
   Dispatch the plan agent the same tick.
@@ -388,7 +388,7 @@ Interpret intent, not literal syntax.
 - **Durability.** The autoPlan flags survive a restart; nothing about them lives in the session.
 - **"reset dispatch log"** — rewrite `.port/dispatch-log.json` empty (`autoPlan` included) after the operator confirms; the one route out of a mismatched or unreadable log.
 - **"pause #N"** — add `<labels.needsYou>` to the item; confirm what was added. If it belongs to **another operator**, say so and stop rather than touch its labels.
-- **"resume #N" / "retry #N"** — clear the item's dispatch-log entry so the next tick dispatches its current state fresh (a `retry` on `implementing` resumes from the pushed branch). If the item is **unassigned**, add `--add-assignee "@me"` in the same command, since an unassigned item is invisible to every cockpit. If it belongs to another operator, say so and stop. **Several at once:** one call naming every number, e.g. `gh issue edit 63 67 71 --repo <repo> --add-assignee "@me"`; `gh pr edit` takes one number, so pull requests are one call each. **These never clear `<labels.needsYou>`** — they re-dispatch an *in-flight* item only; see `unblock #N` for that gate.
+- **"resume #N" / "retry #N"** — clear the item's dispatch-log entry so the next tick dispatches its current state fresh (a `retry` on `implementing` resumes from the pushed branch). If the item is **unassigned**, add `--add-assignee "<operator>"` in the same command, since an unassigned item is invisible to every cockpit. If it belongs to another operator, say so and stop. **Several at once:** one call naming every number, e.g. `gh issue edit 63 67 71 --repo <repo> --add-assignee "<operator>"`; `gh pr edit` takes one number, so pull requests are one call each. **These never clear `<labels.needsYou>`** — they re-dispatch an *in-flight* item only; see `unblock #N` for that gate.
 - **"unblock #N"** — the **only** route off `<labels.needsYou>`; see "Gate clear" under Human gates for the full flow. The guard hook denies this same removal from anyone who has not just said so in conversation — this command *is* that instruction.
 - **"revise #N: <the change>"** (also accepted as "request changes on #N: …") — the **one** operator-authorised route off `<labels.approved>`, in the same spirit as `unblock #N`: a direct, explicit instruction naming the pull request is a different thing from the cockpit un-approving on its own initiative, which stays forbidden (see Safety rails). **The authorising fact has two parts, both required:** the message names the pull request number, **and** it states a change to the code. A route-only request — "send it back", "re-run review", "move it along", "un-approve it" — is not this command; decline it exactly as before, pointing at the phrasing. If a number is given with no change, or a change with no number, ask for the missing half and never infer it.
 

@@ -51,8 +51,11 @@ export function graphqlFailure(stdout) {
   return null;
 }
 
+// In a port session `gh` is a shell launcher Node can't spawn, so its wrapper is run directly.
+const ghCommand = (cmd, args) => (cmd === 'gh' && process.env.PORT_GH_WRAPPER ? [process.execPath, [process.env.PORT_GH_WRAPPER, ...args]] : [cmd, args]);
+
 function defaultRun(bin, args) {
-  const r = spawnSync(bin, args, { encoding: 'utf8' });
+  const r = spawnSync(...ghCommand(bin, args), { encoding: 'utf8' });
   if (r.error) return { status: null, stdout: '', stderr: r.error.code === 'ENOENT' ? 'ENOENT' : String(r.error.message) };
   return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
 }

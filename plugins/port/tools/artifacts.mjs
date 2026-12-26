@@ -96,6 +96,9 @@ const die = (msg) => {
   process.exit(1);
 };
 
+// In a port session `gh` is a shell launcher Node can't spawn, so its wrapper is run directly.
+const ghCommand = (cmd, args) => (cmd === 'gh' && process.env.PORT_GH_WRAPPER ? [process.execPath, [process.env.PORT_GH_WRAPPER, ...args]] : [cmd, args]);
+
 // --- check <kind> <file> --- Every rule below is the same one `audit` uses further down.
 // Each returns `{ ok: true }` or `{ ok: false, detail, expected }`.
 const ok = () => ({ ok: true });
@@ -411,10 +414,10 @@ function runAudit(argv) {
 
   function gh(args) {
     try {
-      return execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+      return execFileSync(...ghCommand('gh', args), { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     } catch (e) {
       if (e.code === 'ENOENT') {
-        die('`gh` is not on PATH — this audit reads GitHub through the CLI. Install it and run `gh auth login`.');
+        die('`gh` is not on PATH — this audit reads GitHub through the CLI. Install it, then run `/port:sign-in`.');
       }
       const first = String(e.stderr ?? '').trim().split('\n')[0] || `exited ${e.status}`;
       die(`gh ${args.join(' ')} — ${first}`);
@@ -712,7 +715,7 @@ export function publishPaths(manifest, { issue, head7, key }) {
 function publishFiles({ repo, files, scratch, message }) {
   const run = (bin, args) => {
     try {
-      return { ok: true, out: execFileSync(bin, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }) };
+      return { ok: true, out: execFileSync(...ghCommand(bin, args), { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }) };
     } catch (e) {
       if (e.code === 'ENOENT') die(`\`${bin}\` is not on PATH.`);
       return { ok: false, err: String(e.stderr ?? '').trim().split('\n')[0] || `exited ${e.status}` };

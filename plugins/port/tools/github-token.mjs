@@ -342,12 +342,14 @@ export function createClient({
     return { token: minted, expiresAt };
   }
 
-  async function status() {
+  async function signedInLogin() {
     const auth = await readAuth();
     if (!auth) throw new Failure(EXIT.signedOut, SIGNED_OUT);
     if (auth.refreshExpiresAt <= now()) throw new Failure(EXIT.signedOut, SESSION_EXPIRED);
-    return signedInLine(auth.login);
+    return auth.login;
   }
+
+  const status = async () => signedInLine(await signedInLogin());
 
   async function signIn() {
     const { status: code, body } = await request(`${githubUrl}/login/device/code`, { body: { client_id: CLIENT_ID } });
@@ -448,17 +450,17 @@ export function createClient({
     return 'Signed out. The tokens on this machine are deleted.';
   }
 
-  return { status, signIn, waitSignIn, signOut, session, token };
+  return { status, signedInLogin, signIn, waitSignIn, signOut, session, token };
 }
 
-const USAGE = 'Usage: github-token.mjs <sign-in [--wait] | status | sign-out | token --repo <owner/name> [--json]> [--data <dir>]';
+const USAGE = 'Usage: github-token.mjs <sign-in [--wait] | status [--json] | sign-out | token --repo <owner/name> [--json]> [--data <dir>]';
 
 export function parseArgs(argv) {
   const args = { command: argv[0], wait: false, json: false, repo: undefined, data: undefined };
   for (let i = 1; i < argv.length; i++) {
     const flag = argv[i];
     if (flag === '--wait' && args.command === 'sign-in') args.wait = true;
-    else if (flag === '--json' && args.command === 'token') args.json = true;
+    else if (flag === '--json' && ['token', 'status'].includes(args.command)) args.json = true;
     else if (flag === '--repo' && args.command === 'token') args.repo = argv[++i] ?? '';
     else if (flag === '--data') args.data = argv[++i] ?? '';
     else throw new Failure(EXIT.usage, USAGE);
@@ -470,7 +472,7 @@ export function parseArgs(argv) {
 async function run(argv) {
   const args = parseArgs(argv);
   const client = createClient({ dataDir: resolveDataDir(args.data, process.env.CLAUDE_PLUGIN_DATA) });
-  if (args.command === 'status') return client.status();
+  if (args.command === 'status') return args.json ? JSON.stringify({ login: await client.signedInLogin() }) : client.status();
   if (args.command === 'sign-out') return client.signOut();
   if (args.command === 'sign-in') return args.wait ? client.waitSignIn() : client.signIn();
   const { token, expiresAt } = await client.token(args.repo);

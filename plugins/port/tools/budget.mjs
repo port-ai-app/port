@@ -13,8 +13,11 @@ const die = (msg) => {
   process.exit(1);
 };
 
+// In a port session `gh` is a shell launcher Node can't spawn, so its wrapper is run directly.
+const ghCommand = (cmd, args) => (cmd === 'gh' && process.env.PORT_GH_WRAPPER ? [process.execPath, [process.env.PORT_GH_WRAPPER, ...args]] : [cmd, args]);
+
 function run(cmd, args) {
-  const res = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  const res = spawnSync(...ghCommand(cmd, args), { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
   if (res.error) return { ok: false, stdout: '', stderr: String(res.error.message ?? res.error) };
   return { ok: res.status === 0, stdout: res.stdout ?? '', stderr: res.stderr ?? '' };
 }
