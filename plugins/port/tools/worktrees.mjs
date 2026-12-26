@@ -14,11 +14,11 @@ const die = (msg) => {
   process.exit(1);
 };
 
-// --- Process helpers --- Runs `cmd` with an explicit argv array, never a shell string.
-/** Never throws on a non-zero exit, since that is routine and callers decide what it means. */
 // In a port session `gh` is a shell launcher Node can't spawn, so its wrapper is run directly.
 const ghCommand = (cmd, args) => (cmd === 'gh' && process.env.PORT_GH_WRAPPER ? [process.execPath, [process.env.PORT_GH_WRAPPER, ...args]] : [cmd, args]);
 
+// --- Process helpers --- Runs `cmd` with an explicit argv array, never a shell string.
+/** Never throws on a non-zero exit, since that is routine and callers decide what it means. */
 function run(cmd, args, opts = {}) {
   const res = spawnSync(...ghCommand(cmd, args), { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, ...opts });
   if (res.error) return { ok: false, stdout: '', stderr: String(res.error.message ?? res.error), status: null };
