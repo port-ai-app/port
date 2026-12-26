@@ -51,6 +51,20 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
     }
   }
 
+  // --- shims/ holds only the two launchers a session's PATH resolves, committed executable. ---
+  {
+    const dir = 'plugins/port/shims';
+    const shims = ['gh', 'port-push'];
+    const actual = readdirSync(join(root, dir)).sort().join();
+    expect(actual === shims.join(), 'layout-shims', `${dir}/ must hold exactly ${shims.join(' and ')}, found ${actual}`);
+    for (const f of shims.filter((name) => existsSync(join(root, dir, name)))) {
+      const text = readFileSync(join(root, dir, f), 'utf8');
+      expect(/^#!\/bin\/sh\nexec node "\$\(dirname "\$0"\)\/\.\.\/tools\/[\w-]+\.mjs" "\$@"\n$/.test(text), 'layout-shims', `${dir}/${f} must only exec a script in tools/, with LF line endings`);
+      const staged = execFileSync('git', ['ls-files', '-s', `${dir}/${f}`], { cwd: root, encoding: 'utf8' });
+      expect(staged.startsWith('100755 '), 'layout-shims', `${dir}/${f} must be committed with mode 100755`);
+    }
+  }
+
   // --- data/ holds only canonical JSON — a non-JSON file there would blur it into a second templates/. ---
   {
     const dir = 'plugins/port/data';
