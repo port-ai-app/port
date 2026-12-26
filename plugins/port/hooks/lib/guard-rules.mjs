@@ -155,6 +155,7 @@ export function decide({
   cockpitFilePath,
   repo,
   approvedLabel,
+  appSession,
 }) {
   const who = callerKind(payload);
   const toolName = payload?.tool_name;
@@ -167,7 +168,8 @@ export function decide({
 
   // The session's env lines never reach PowerShell, so `gh` there would run as the operator.
   if (toolName === 'PowerShell') {
-    const command = payload?.tool_input?.command;
+    // The desktop app puts its own `gh` on PowerShell's PATH and guards pushes itself.
+    const command = appSession ? null : payload?.tool_input?.command;
     const violation = typeof command === 'string' ? powerShellViolation(command) : null;
     if (violation === null) return { decision: 'allow', who, subject: null };
     return { decision: 'deny', who, subject: command, reason: violation === 'gh' ? POWERSHELL_GH_DENIED : PUSH_DENIED };
@@ -180,7 +182,7 @@ export function decide({
     }
 
     // Push rule — first, and for every caller, so no chained command slips past on an earlier rule's verdict.
-    if (invokesGitPush(command)) return { decision: 'deny', who, subject: command, reason: PUSH_DENIED };
+    if (!appSession && invokesGitPush(command)) return { decision: 'deny', who, subject: command, reason: PUSH_DENIED };
 
     // Gate rule — evaluated first so an unauthorised clear gets its own reason. <labels.approved>
     // is a separate rule below: a subagent removal is denied, a cockpit removal is only audited.

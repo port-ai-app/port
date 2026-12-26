@@ -185,6 +185,12 @@ export default async function ({ fail, ok, expect }: Reporter) {
     check(`PowerShell ${command} → deny`, runCommand(command, 'PowerShell'), 'deny');
   }
   check('PowerShell git status → allow', runCommand('git status', 'PowerShell'), 'allow');
+  // The desktop app has its own `gh` and push guard, and no `port-push`.
+  for (const [command, tool] of [['gh pr list', 'PowerShell'], ['git push', 'PowerShell'], ['git push', 'Bash']]) {
+    const payload = { cwd: '/home/operator/project', session_id: 'sess-5', tool_name: tool, tool_input: { command } };
+    const got = gate({ payload, appSession: true, matchers: null });
+    check(`app session ${tool} ${command} → allow`, got, 'allow');
+  }
   check('Bash git log --grep=push → allow', gate({ payload: subagentPayload({ tool_input: { command: 'git log --grep=push' } }) }), 'allow');
 
   // globToRegExp: '**' spans directories, '*' does not.

@@ -121,6 +121,16 @@ export default async function ({ expect, fail, ok }: Reporter) {
     expect(!(unavailableAliases(undefined).size !== 0), 'budget-graphql', 'unavailableAliases must treat a missing errors array as nothing unavailable');
   }
 
+  // --- The ledger comment is found under an app token, where only the viewer's login carries `[bot]`. ---
+  {
+    const nodes = [
+      { databaseId: 1, body: '## Pipeline Cost', author: { login: 'someone' } },
+      { databaseId: 2, body: '## Pipeline Cost', author: { login: 'port-agent' } },
+    ];
+    expect(mod.ownLedgerComment(nodes, 'port-agent[bot]')?.databaseId === 2, 'budget-graphql', "ownLedgerComment must match an app's own comment");
+    expect(mod.ownLedgerComment(nodes, 'other[bot]') === undefined, 'budget-graphql', "ownLedgerComment must not take another author's comment");
+  }
+
   // --- closeRows: lost by default, completed only when told — 'lost' must not be the only reachable outcome. ---
   {
     const startedAt = new Date(Date.now() - 5000).toISOString();

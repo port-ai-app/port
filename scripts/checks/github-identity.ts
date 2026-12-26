@@ -98,6 +98,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
       const text = readFileSync(file, 'utf8').replaceAll('`@me` would', '');
       expect(!/git (-C \S+ )?push +(origin|--|-u|HEAD|<)/.test(text), CHECK, `${relOf(file)} still tells an agent to \`git push\``);
       expect(!/@me\b/.test(text), CHECK, `${relOf(file)} still names the operator \`@me\`, which is the app`);
+      expect(!/gh api \/?user\b/.test(text), CHECK, `${relOf(file)} still runs \`gh api user\`, which GitHub refuses an app token`);
     }
     ok();
   } catch (e) {

@@ -238,6 +238,12 @@ function ghGraphQL(query) {
   return { ok: true, data: envelope.data, unavailable: unavailableAliases(envelope.errors) };
 }
 
+/** The ledger comment `viewerLogin` wrote. GraphQL suffixes an app's `viewer.login` with `[bot]`, but not a comment's author. */
+export function ownLedgerComment(nodes, viewerLogin) {
+  const bare = (login) => login?.replace(/\[bot\]$/, '');
+  return nodes.find((n) => n.body?.startsWith('## Pipeline Cost') && bare(n.author?.login) === bare(viewerLogin));
+}
+
 function readLedgerOnline(repo, issue) {
   const [owner, name] = repo.split('/');
   // One round trip for both facts: the ledger comment is scoped to this script's own author.
@@ -252,7 +258,7 @@ function readLedgerOnline(repo, issue) {
   if (!login) return absent("GitHub returned no viewer login — cannot tell this script's own ledger comment from anyone else's");
   const nodes = res.data.repository?.issue?.comments?.nodes;
   if (!Array.isArray(nodes)) return absent(`GitHub returned no comment list for #${issue} — an absent list is not an empty one`);
-  const mine = nodes.find((n) => n.body?.startsWith('## Pipeline Cost') && n.author?.login === login);
+  const mine = ownLedgerComment(nodes, login);
   return mine ? { found: true, body: mine.body, ref: mine.databaseId } : { found: false, body: null, ref: null };
 }
 
