@@ -12,13 +12,14 @@ If the repository already has a committed `.claude/port.config.json`, someone ha
 
 1. Clone it and start `claude` in it.
 2. Accept the workspace trust dialog. That is what lets Claude Code load the project-scoped plugin and permissions the repository commits.
-3. Run `/port:pipeline` when you want the cockpit (see [Day to day](#day-to-day)).
+3. Run `/port:sign-in`, then start a new session ([step 6](#adopting-port-in-a-repository) says why). Whoever adopted port has normally installed its GitHub App on the repository already.
+4. Run `/port:pipeline` when you want the cockpit (see [Day to day](#day-to-day)).
 
 **Do not run `/port:init`.** It is an adopter action, run once per repository by whoever installs the pipeline. Its result is already committed.
 
 If the cockpit warns that the running plugin doesn't match the committed pin, that is your machine's marketplace registration, not the repository. Run the `claude plugin marketplace remove` / `add` / `install` commands the warning prints, from the main checkout, then start a new session. If it instead warns the committed pin itself is misconfigured, tell whoever maintains the repository.
 
-To run the cockpit you also need `gh` authenticated and `default` permission mode — see [Before you start](#before-you-start).
+To run the cockpit you also need `gh` installed (it does not have to be authenticated) and `default` permission mode — see [Before you start](#before-you-start).
 
 ## Adopting port in a repository
 
@@ -55,11 +56,15 @@ It also reconciles the `port` marketplace entry that step 1's install command wr
 
 **Step 4 — accept the `/port:analyze` offer.** `/port:init` finishes by offering it — it reads the codebase and proposes engineering standards. Worth accepting: `docs.engineering` is what gives the stage agents a quality bar to build to and review something to cite.
 
+**Step 5 — install port's GitHub App on the repository.** [Install it here](https://github.com/apps/port-agent/installations/new). Choose the repositories port should manage. If an organization owns the repository, an owner may need to approve the install.
+
+**Step 6 — sign in.** Port works on GitHub as `port-agent[bot]`. Sign in so it can check which repositories you can write to. Start a new session, run `/port:sign-in`, and enter the code it shows on GitHub. Your account needs write access to the repository. Then start another new session for the cockpit, and see [Day to day](#day-to-day).
+
 ### Before you start
 
 Five things, each of which otherwise fails confusingly:
 
-- **`gh` authenticated**, with access to the repository. Every stage agent works through it.
+- **`gh` installed and authenticated**, with access to the repository, because `/port:init` uses your login. Agents then act through port's GitHub App (steps 5 and 6).
 - **Either two long-lived branches, or one.** Feature pull requests always target `branches.integration` (`dev` by default) and never the production branch. With two branches, `branches.production` names the release target. With one — your default branch doubles as `integration` — `/port:init` proposes single-branch mode: `branches.production` is null, `modules.release` is off, and there is no release flow. `/port:init` detects which you have and never creates a branch on your behalf.
 - **The committed `.claude/port.config.json` must land on your repository's default branch.** Dispatched agents resolve their config from `origin/HEAD` before they have read any config at all, so a config change that only reaches your integration branch does not reach them — it has to reach the default branch too, whether that is directly or through your normal release flow. Skip this and dispatch halts, reporting the repository as unmanaged.
 - **Run the cockpit in `default` permission mode.** Not `acceptEdits`, `bypassPermissions`, or `auto`. A stage agent's denied commands are handled by a `PreToolUse` guard hook, independent of your session's mode — but `default` keeps *your own* edits from auto-accepting, so any residual dialog stays visible instead of silently approved. This is the most likely cause of "why is it asking me things".

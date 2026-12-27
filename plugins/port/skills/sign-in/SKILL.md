@@ -21,9 +21,11 @@ Run each command as written, one call each, and show the operator what it prints
    node "${CLAUDE_PLUGIN_ROOT}/tools/github-token.mjs" status --data "${CLAUDE_PLUGIN_DATA}"
    ```
 
-   Exit 0 means already signed in: say so and stop. Exit 4 means signed out: carry on.
+   Exit 0 means already signed in: say so and go to step 4. Exit 4 means signed out: carry on.
 
-2. Ask the operator for the address of port's token service, unless they gave it with this command. It has no default. Never guess it or take it from a repository's files. Start the sign-in with it in place of `<address>`:
+2. Tell the operator: "Port works on GitHub as `port-agent[bot]`. Sign in so it can check which repositories you can write to."
+
+   Then ask the operator for the address of port's token service, unless they gave it with this command. It has no default. Never guess it or take it from a repository's files. Start the sign-in with it in place of `<address>`:
 
    ```bash
    node "${CLAUDE_PLUGIN_ROOT}/tools/github-token.mjs" sign-in --service "<address>" --data "${CLAUDE_PLUGIN_DATA}"
@@ -37,7 +39,9 @@ Run each command as written, one call each, and show the operator what it prints
    node "${CLAUDE_PLUGIN_ROOT}/tools/github-token.mjs" sign-in --wait --data "${CLAUDE_PLUGIN_DATA}"
    ```
 
-   Exit 3 means still pending: run the same command again. Any other exit is final: exit 0 is signed in, and anything else explains what to do next.
+   Exit 3 means still pending: run the same command again. Any other exit is final: exit 0 is signed in, so go to step 4, and anything else explains what to do next.
+
+4. Say exactly: "Each repository also needs port's GitHub App. Install it: `https://github.com/apps/port-agent/installations/new`. If an organization owns the repository, an owner may need to approve it."
 
 ## Signing out
 
