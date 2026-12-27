@@ -41,6 +41,8 @@
   --attention-pill: #fef3c7;
   --attention-pill-foreground: #92400e;
   --attention-dot: #d97706;
+  --dev-build: #d97706;
+  --dev-build-foreground: #18181b;
   --success-pill: #dcfce7;
   --success-pill-foreground: #166534;
   --success-dot: #16a34a;
@@ -139,6 +141,8 @@
   --attention-pill: #3b2506;
   --attention-pill-foreground: #fcd34d;
   --attention-dot: #f59e0b;
+  --dev-build: #d97706;
+  --dev-build-foreground: #18181b;
   --success-pill: #052e16;
   --success-pill-foreground: #86efac;
   --success-dot: #22c55e;
@@ -234,6 +238,8 @@
   --color-attention-pill: var(--attention-pill);
   --color-attention-pill-foreground: var(--attention-pill-foreground);
   --color-attention-dot: var(--attention-dot);
+  --color-dev-build: var(--dev-build);
+  --color-dev-build-foreground: var(--dev-build-foreground);
   --color-success-pill: var(--success-pill);
   --color-success-pill-foreground: var(--success-pill-foreground);
   --color-success-dot: var(--success-dot);
