@@ -12,10 +12,7 @@ import type { Gate, Hold } from '@/utils/pipeline/ticket'
 
 export type BoardGithubRead = { readonly kind: 'pending' } | { readonly kind: 'settled' } | { readonly kind: 'failed'; readonly failure: PipelineFailureKind; readonly message: string }
 
-/**
- * Folds every ready repository's first GitHub read into one value; a failed repo among loaded ones is the partial case and settles.
- * A first outage stays pending only while there is nothing else to show: no repository has loaded, or it is the one in view.
- */
+/** A first outage stays pending only while there is nothing else to show. */
 export function boardGithubRead(snapshot: BoardSnapshot, repo: RepoId | null): BoardGithubRead {
   let ready = 0
   let first: { failure: PipelineFailureKind; message: string } | null = null
