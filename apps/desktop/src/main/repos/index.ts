@@ -98,6 +98,7 @@ export function createRepos(ctx: ReposContext, issues: Pick<IssueStore, 'set' | 
   }
 
   async function add(): Promise<ReposAddResponse> {
+    const generation = cache.generation
     const registry = await readRegistry(ctx, registryDir)
     if (!registry.ok) return { ok: false, kind: registry.kind, message: registry.message }
 
@@ -112,7 +113,8 @@ export function createRepos(ctx: ReposContext, issues: Pick<IssueStore, 'set' | 
     if (existingIndex !== -1) {
       const repositories = await inspectAll(registry.repositories)
       const existing = repositories[existingIndex]
-      reportConfigVersions(issues, repositories)
+      // The dialog isn't modal, so a removal can overtake this read too.
+      if (cache.generation === generation) reportConfigVersions(issues, repositories)
       return {
         ok: true,
         outcome: 'already-registered',
