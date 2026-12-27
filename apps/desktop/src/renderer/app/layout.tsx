@@ -1,5 +1,6 @@
-// The one React root — sidebar, the routed main area, the app-wide dialogs, the toaster.
+// The one React root — the dev-build banner, sidebar, the routed main area, the app-wide dialogs, the toaster.
 import { Outlet } from '@tanstack/react-router'
+import { DevBuildBanner } from '@/renderer/app/dev-build-banner'
 import { Sidebar } from '@/renderer/app/sidebar'
 import { HeldGate } from '@/renderer/app/held-gate'
 import { OlderModelNotice } from '@/renderer/app/older-model-notice'
@@ -12,16 +13,19 @@ import { NewSessionDialog } from '@/renderer/session/new-session-dialog'
 export function ShellLayout() {
   return (
     <>
-      <Sidebar />
-      <main id="main-area" className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-auto">
-        <OlderModelNotice />
-        {/* The held card centres on this box, so it never covers the banner. */}
-        <div className="relative flex min-h-0 flex-1 flex-col">
-          <HeldGate>
-            <Outlet />
-          </HeldGate>
-        </div>
-      </main>
+      <DevBuildBanner />
+      <div className="flex min-h-0 flex-1">
+        <Sidebar />
+        <main id="main-area" className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-auto">
+          <OlderModelNotice />
+          {/* The held card centres on this box, so it never covers the banner. */}
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            <HeldGate>
+              <Outlet />
+            </HeldGate>
+          </div>
+        </main>
+      </div>
       <CommandPalette />
       <DecisionDialog />
       <NewSessionDialog />

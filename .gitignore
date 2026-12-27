@@ -16,3 +16,8 @@ apps/desktop/src/renderer/public/
 .claude/settings.local.json
 
 .DS_Store
+
+# Local build variables; .env.example lists them.
+.env
+.env.*
+!.env.example

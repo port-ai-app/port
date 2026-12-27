@@ -102,6 +102,7 @@ WCAG ratios for the pairings the interface uses. The requirement itself is in `E
 | `primary-text` on `selection` | 13.6 | 7.5 |
 | `primary-text` on `accent` | 11.6 | 6.2 |
 | `working` pill text on its background | 5.5 | 7.7 |
+| `dev-build-foreground` on `dev-build` | 5.6 | 5.6 |
 | Status pill text on its background | 6.4 – 6.8 | 8.9 – 10.6 |
 | Phase pills and dots | Phase pill text ≥ 4.5 on its fill; dot ≥ 3.0 on `background`, `sidebar` and `selection`, both themes, enforced by `scripts/checks/phase-palette.ts` | |
 | Diff text on its background | 6.8 / 7.6 | 11.8 / 9.6 |
@@ -156,6 +157,8 @@ Dark surface lightness (CIE L*): sidebar 6.3 · background 10.7 · card 15.2 · 
 ## 3. Layout
 
 **Window:** native title bar on every platform. Three columns: the sidebar, the main area, and an optional detail pane. The app restores the last screen, selection and collapsed state on launch; with no saved screen it opens the first ready repository's Board.
+
+**Development banner:** any build not made from a clean checkout of a release tag shows an orange (`dev-build`) `ErrorBanner` edge to edge across the window, above the sidebar and every page. It says **Development version, commit** and the full hash the build was made from, then **with uncommitted changes** when there were any. It cannot be dismissed.
 
 **Older-model banner:** when a session showed that Claude Code resolves a model nickname to an older model than the newest port knows, an amber `ErrorBanner` sits above every page, naming the models and `claude update`, with **Open Connections**. It never blocks, cannot be dismissed, and clears once a session reports the current model or the installed CLI version changes.
 
@@ -399,5 +402,5 @@ Auto-plan is a ticket flag shown as an "Auto-plan" tag on the row, not a marker 
 port's mark is a minimal outline sailboat. The sail is one closed shape, joined to the hull only by a short stretch of mast, so its foot floats above the deck.
 
 - **`docs/design/port-mark.svg`** is the canonical mark: a 24×24 view box, stroke-width 1.6, round caps and joins, drawn in `currentColor`. In the sidebar it sits in a 20px `brand` rounded square (5px radius), white, at 70% of the square. In dark mode the square gets its 1px `#52669a` border.
-- **`docs/design/port-app-icon.svg`** is the canonical app icon: a 1024px `brand` (`#172554`) square with a 230px corner radius, and the mark in white filling 70% of it. Platform icon files are generated from this file and never edited by hand.
+- **`docs/design/port-app-icon.svg`** is the canonical app icon: a 1024px `brand` (`#172554`) square with a 230px corner radius, and the mark in white filling 70% of it. Platform icon files are generated from this file and never edited by hand. A build that isn't a release gets the same icon on a `dev-build` (`#d97706`) square, the development banner's orange, so it stands out in the taskbar.
 - **Don't** fill the mark in, thicken its line, recolour it outside white, `brand` and `currentColor`, add a wave or scenery to it, or set it next to any Anthropic mark.

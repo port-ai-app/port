@@ -1,8 +1,9 @@
-// Renders docs/design/port-app-icon.svg (DESIGN §8) to build/icon.png, a
-// padded Linux icon set at every hicolor size, and a renderer favicon.
+// Renders docs/design/port-app-icon.svg (DESIGN §8) to every platform's icon files and the favicon.
+// A build that isn't a release gets the development banner's orange square, so its window stands out.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Resvg } from '@resvg/resvg-js'
+import { releaseBuild } from './build-info.mjs'
 
 const here = import.meta.dirname
 const svgPath = join(here, '../../../docs/design/port-app-icon.svg')
@@ -15,7 +16,14 @@ const faviconPath = join(faviconDir, 'favicon.png')
 // Every size hicolor's own index.theme declares under */apps.
 const linuxIconSizes = [16, 24, 32, 48, 64, 96, 128, 192, 256, 512]
 
-const svg = readFileSync(svgPath, 'utf8')
+const BRAND = '#172554'
+// The `dev-build` colour in theme.css, which the banner uses.
+const DEV = '#d97706'
+const source = readFileSync(svgPath, 'utf8')
+if (!source.includes(BRAND)) throw new Error(`icon.mjs: ${svgPath} no longer uses ${BRAND}`)
+const release = releaseBuild()
+const svg = release ? source : source.replace(BRAND, DEV)
+console.log(`[icon] ${release ? 'release' : 'development'} icon`)
 
 // Nests the full-bleed art inside a transparent canvas of the same nominal size, scaled down
 // and centered — the same x/y/width/height inset technique the source SVG already uses to

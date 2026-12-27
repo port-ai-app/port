@@ -1,37 +1,12 @@
 import { fileURLToPath, URL } from 'node:url'
-import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
+import { defineConfig, externalizeDepsPlugin, loadEnv } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { buildCommit, releaseBuild } from './scripts/build-info.mjs'
 import { fixtureBuild } from './scripts/fixture-modes.mjs'
 
-const configDir = fileURLToPath(new URL('.', import.meta.url))
 const alias = { '@': fileURLToPath(new URL('./src', import.meta.url)) }
-
-/** The short commit baked into a dev build, or `null` when git is unavailable — a build must
- *  never fail over a cosmetic version suffix. */
-function buildCommit(): string | null {
-  try {
-    const sha = execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], { cwd: configDir, encoding: 'utf8' }).trim()
-    const dirty = execFileSync('git', ['status', '--porcelain'], { cwd: configDir, encoding: 'utf8' }).trim().length > 0
-    return dirty ? `${sha}+dirty` : sha
-  } catch {
-    return null
-  }
-}
-
-/** True only for a clean tree at the commit tagged `v<package version>`; any failure reads as a non-release build, so a dev build never auto-updates. */
-function releaseBuild(): boolean {
-  try {
-    const version = (JSON.parse(readFileSync(fileURLToPath(new URL('./package.json', import.meta.url)), 'utf8')) as { version?: unknown }).version
-    const tags = execFileSync('git', ['tag', '--points-at', 'HEAD'], { cwd: configDir, encoding: 'utf8' }).split(/\r?\n/)
-    const dirty = execFileSync('git', ['status', '--porcelain'], { cwd: configDir, encoding: 'utf8' }).trim().length > 0
-    return typeof version === 'string' && tags.includes(`v${version}`) && !dirty
-  } catch {
-    return false
-  }
-}
 
 /** The PostHog key, compiled in only for a `production` build that has one; every other mode is a no-op build. */
 function telemetryKey(mode: string): string | null {
@@ -58,6 +33,8 @@ function releaseRepo(): string {
 export default defineConfig(({ mode }) => {
   const fixtures = fixtureBuild(mode)
   const e2e = mode === 'e2e'
+  // The repository root's `.env`; a variable already in the environment wins.
+  const env = loadEnv(mode, fileURLToPath(new URL('../..', import.meta.url)), ['PORT_GITHUB_CLIENT_ID', 'PORT_TOKEN_SERVICE_URL'])
   return {
     main: {
       resolve: {
@@ -75,8 +52,8 @@ export default defineConfig(({ mode }) => {
         __PORT_RELEASE_BUILD__: JSON.stringify(releaseBuild()),
         __PORT_RELEASE_REPO__: JSON.stringify(releaseRepo()),
         __PORT_TELEMETRY_KEY__: JSON.stringify(telemetryKey(mode)),
-        __PORT_GITHUB_CLIENT_ID__: JSON.stringify(process.env['PORT_GITHUB_CLIENT_ID'] ?? null),
-        __PORT_TOKEN_SERVICE_URL__: JSON.stringify(process.env['PORT_TOKEN_SERVICE_URL'] ?? null)
+        __PORT_GITHUB_CLIENT_ID__: JSON.stringify(env['PORT_GITHUB_CLIENT_ID'] ?? null),
+        __PORT_TOKEN_SERVICE_URL__: JSON.stringify(env['PORT_TOKEN_SERVICE_URL'] ?? null)
       },
       plugins: [externalizeDepsPlugin()],
       build: {
