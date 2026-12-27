@@ -346,7 +346,13 @@ Summarize: the config written, permissions added versus already present, labels 
 
 **Report what step 3.5 found.** No `CLAUDE.md` at all → say every overridable category runs on the port default. Otherwise → list every `port-overrides` entry written this run with the port default it replaced, and every line refused with its reason.
 
-Then state the manual steps explicitly. First: run `/port:sign-in`, then start a new session. Agents act on GitHub only as port-agent[bot], so nothing works signed out. Chiefly:
+Then state the manual steps explicitly. First, in this order:
+
+1. Install port's GitHub App on `<owner/name>`, unless it is already installed: `https://github.com/apps/port-agent/installations/new`. An organization owner may need to approve it.
+2. Start a new session and run `/port:sign-in`.
+3. Start another new session for the cockpit.
+
+Agents act on GitHub only as port-agent[bot], so nothing works without both. Chiefly:
 
 > **The approval gate is advisory until you make it a required check.** Add `run-approval-check` as a required status check in a branch ruleset on `<integration>`. I have not done this: it is an administrative change, hard to reverse, and it can block every merge if misconfigured.
 

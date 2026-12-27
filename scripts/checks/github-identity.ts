@@ -100,6 +100,17 @@ export default async function ({ expect, fail, ok }: Reporter) {
       expect(!/@me\b/.test(text), CHECK, `${relOf(file)} still names the operator \`@me\`, which is the app`);
       expect(!/gh api \/?user\b/.test(text), CHECK, `${relOf(file)} still runs \`gh api user\`, which GitHub refuses an app token`);
     }
+
+    // --- The App install link and the sign-in reason match everywhere -----------
+    const link = 'https://github.com/apps/port-agent/installations/new';
+    const reason = 'Port works on GitHub as `port-agent[bot]`. Sign in so it can check which repositories you can write to.';
+    const signInDocs = ['README.md', 'docs/USAGE.md', 'plugins/port/skills/sign-in/SKILL.md'];
+    for (const rel of [...signInDocs, 'plugins/port/skills/init/SKILL.md']) {
+      const text = readFileSync(join(root, rel), 'utf8');
+      const links = text.match(/https:\/\/github\.com\/apps\/[\w/-]*/g) ?? [];
+      expect(links.length > 0 && links.every((found) => found === link), CHECK, `${rel} must link the App install as ${link}, got ${JSON.stringify(links)}`);
+      if (signInDocs.includes(rel)) expect(text.includes(reason), CHECK, `${rel} is missing the sign-in reason: ${reason}`);
+    }
     ok();
   } catch (e) {
     fail(CHECK, `threw: ${message(e)}`);

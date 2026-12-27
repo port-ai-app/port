@@ -169,9 +169,13 @@ A separate problem accumulates in Claude Code's own plugin cache, not this repos
 /port:sign-in
 ```
 
+Port works on GitHub as `port-agent[bot]`. Sign in so it can check which repositories you can write to.
+
 Shows a code to enter at `github.com/login/device`, then keeps the sign-in fresh across sessions. It covers every repository on the machine, and the same skill signs out.
 
-Uninstalling the plugin deletes the sign-in, so sign in again after a reinstall. That includes applying a new pin from `/port:init`, which removes the plugin first.
+Uninstalling the plugin deletes the sign-in, so sign in again after a reinstall. That includes applying a new pin from `/port:init`, which removes the plugin first. The GitHub App stays installed, so only the sign-in has to be repeated.
+
+Each repository also needs port's GitHub App: [install it](https://github.com/apps/port-agent/installations/new). If an organization owns the repository, an owner may need to approve the install. Signing in covers the machine; the App is installed per repository.
 
 **Signing in is required.** In a port-managed repository, `gh` and git over https act as port-agent[bot] on that repository alone, and fail until you are signed in. Nothing falls back to your own `gh` login. Start a new session after you sign in.
 
