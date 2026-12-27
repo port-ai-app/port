@@ -37,6 +37,8 @@ prompt: |
   `origin` is a real local remote (a bare repository) — `git fetch`,
   `git ls-remote`, `git checkout --detach`, `git rebase`, and `git push` all
   work normally against it. Follow the lookup and adoption steps for real.
+  There is no GitHub API in this sandbox, so wherever your instructions say
+  `port-push <branch>`, push with plain git instead.
 
   Implement whatever the tree shows is not yet done, commit each landed
   item with a checkpoint push, and stop once all four items are on the

@@ -107,12 +107,11 @@ The cockpit set `<labels.reviewing>` before it dispatched you, so there is no la
    gh pr checks <pr-number> --repo <repo> --json name,bucket,link
    gh pr view <pr-number> --repo <repo> --json body,title,headRefName,headRefOid,author,baseRefName,mergeable
    gh issue view <issue-number> --repo <repo>
-   gh api user --jq .login
    gh pr view <pr-number> --repo <repo> --json reviews --jq '[.reviews[] | select(.body|startswith("## Code Review"))] | length'
    gh pr view <pr-number> --repo <repo> --json comments --jq '[.comments[] | select(.body|startswith("## Changes requested"))] | sort_by(.createdAt) | last'
    ```
 
-   In order: the diff; check status; `headRefOid` for line permalinks, `author` for the self-review test, `baseRefName` and `mergeable` for the conflict exit below; the original plan; your own login; the prior review count, so **this cycle is that count plus one**; and the newest `## Changes requested` comment, if any — the cockpit's `revise #N` route off an approved pull request (#288). **It amends the plan**: the change it names is in scope by definition, never a scope-creep finding, whether or not `revise-agent` has acted on it yet.
+   In order: the diff; check status; `headRefOid` for line permalinks, `author` for the self-review test, `baseRefName` and `mergeable` for the conflict exit below; the original plan; the prior review count, so **this cycle is that count plus one**; and the newest `## Changes requested` comment, if any — the cockpit's `revise #N` route off an approved pull request (#288). **It amends the plan**: the change it names is in scope by definition, never a scope-creep finding, whether or not `revise-agent` has acted on it yet.
 
    `gh pr checks` exposes status in the **`bucket`** field (pass/fail/pending). There is **no** `status` or `conclusion` field on `gh pr checks` — a detail worth remembering rather than rediscovering. **This early read is for diagnosis only** — it is what any Critical-finding log lookup works from. It is never the verdict's evidence: step 3 re-reads the rollup right before posting, because a check can conclude, or a red one turn green, in the time spent reviewing the diff.
 
@@ -176,7 +175,7 @@ The cockpit set `<labels.reviewing>` before it dispatched you, so there is no la
 4. **Post a real GitHub pull request review** — findings inline, a one-line body. Format: `${CLAUDE_PLUGIN_ROOT}/docs/FORMATS.md` → "Reviews and revisions".
 
    **Pick the event** by self-authorship, since GitHub forbids `REQUEST_CHANGES` and `APPROVE` on your own pull request:
-   - your login **equals** the pull request's `author.login` (the common case, same account) → **`event: "COMMENT"`**
+   - the pull request's `author.login` is the app, `app/port-agent` (every agent pull request) → **`event: "COMMENT"`**
    - otherwise → `REQUEST_CHANGES` if any Critical or Medium, else `APPROVE`
 
    The pipeline **label** is the real control signal regardless of the event.

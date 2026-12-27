@@ -174,6 +174,25 @@ export default async function ({ fail, ok, expect }: Reporter) {
     'deny',
   );
 
+  // --- `git push` and PowerShell `gh`, which would act as the operator, are denied to every caller. ---
+  const runCommand = (command: string, tool: string) =>
+    gate({ payload: { cwd: '/home/operator/project', session_id: 'sess-5', tool_name: tool, tool_input: { command } } });
+  for (const command of ['git push', 'git -C ../other push origin x', 'git -c a=b push --force', 'git status && git push', "bash -c 'git push'", 'env FOO=1 git push']) {
+    check(`Bash ${command} → deny`, runCommand(command, 'Bash'), 'deny');
+    check(`PowerShell ${command} → deny`, runCommand(command, 'PowerShell'), 'deny');
+  }
+  for (const command of ['gh pr list', '& gh pr list', '$x = gh api user', 'if ($true) { gh pr view 1 }', 'powershell -Command "gh pr list"']) {
+    check(`PowerShell ${command} → deny`, runCommand(command, 'PowerShell'), 'deny');
+  }
+  check('PowerShell git status → allow', runCommand('git status', 'PowerShell'), 'allow');
+  // The desktop app has its own `gh` and push guard, and no `port-push`.
+  for (const [command, tool] of [['gh pr list', 'PowerShell'], ['git push', 'PowerShell'], ['git push', 'Bash']]) {
+    const payload = { cwd: '/home/operator/project', session_id: 'sess-5', tool_name: tool, tool_input: { command } };
+    const got = gate({ payload, appSession: true, matchers: null });
+    check(`app session ${tool} ${command} → allow`, got, 'allow');
+  }
+  check('Bash git log --grep=push → allow', gate({ payload: subagentPayload({ tool_input: { command: 'git log --grep=push' } }) }), 'allow');
+
   // globToRegExp: '**' spans directories, '*' does not.
   if (!globToRegExp('.claude/**').test('.claude/settings.json')) {
     fail('guard-classifier', "globToRegExp('.claude/**') should match '.claude/settings.json'");

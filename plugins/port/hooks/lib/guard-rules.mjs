@@ -4,13 +4,18 @@ import { readFileSync, existsSync, realpathSync } from 'node:fs';
 import { dirname, basename, relative, resolve } from 'node:path';
 import {
   gateClearAttempt,
+  invokesGitPush,
   pluginInstallMutation,
+  powerShellViolation,
   switchesBranch,
   targetsGhOrGit,
   usesShellLoop,
 } from './command-rules.mjs';
 import { cockpitWriteDenial, dispatchDenial } from './ownership-rules.mjs';
 import { operatorNamed } from './operator-rules.mjs';
+
+const PUSH_DENIED = 'port blocks `git push` here. Use `port-push <branch>`, which pushes as port-agent[bot].';
+const POWERSHELL_GH_DENIED = "port blocks `gh` in PowerShell, where it would run as you. Run it with the Bash tool, which uses port's wrapper.";
 
 /** Canonicalizes `p` via realpath, falling back a directory level for a not-yet-created leaf. */
 export function realCanonical(p) {
@@ -150,6 +155,7 @@ export function decide({
   cockpitFilePath,
   repo,
   approvedLabel,
+  appSession,
 }) {
   const who = callerKind(payload);
   const toolName = payload?.tool_name;
@@ -160,11 +166,23 @@ export function decide({
     return { decision: 'allow', who, subject: null };
   }
 
+  // The session's env lines never reach PowerShell, so `gh` there would run as the operator.
+  if (toolName === 'PowerShell') {
+    // The desktop app puts its own `gh` on PowerShell's PATH and guards pushes itself.
+    const command = appSession ? null : payload?.tool_input?.command;
+    const violation = typeof command === 'string' ? powerShellViolation(command) : null;
+    if (violation === null) return { decision: 'allow', who, subject: null };
+    return { decision: 'deny', who, subject: command, reason: violation === 'gh' ? POWERSHELL_GH_DENIED : PUSH_DENIED };
+  }
+
   if (toolName === 'Bash') {
     const command = payload?.tool_input?.command;
     if (typeof command !== 'string' || command.length === 0) {
       return { decision: 'allow', who, subject: null };
     }
+
+    // Push rule — first, and for every caller, so no chained command slips past on an earlier rule's verdict.
+    if (!appSession && invokesGitPush(command)) return { decision: 'deny', who, subject: command, reason: PUSH_DENIED };
 
     // Gate rule — evaluated first so an unauthorised clear gets its own reason. <labels.approved>
     // is a separate rule below: a subagent removal is denied, a cockpit removal is only audited.

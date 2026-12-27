@@ -125,7 +125,7 @@ The cockpit set `<labels.revising>` before it dispatched you, so there is no lab
    ```
 
    Read the failing check's log, fix the underlying cause, and push (step 4 onward) — there are no review threads to resolve. When the withdrawn check is the artifacts workflow's job, its log's `FAIL` lines are the work list:
-   - `commit` → squash the branch's commits into one: first `git merge-base origin/<base> HEAD`, then `git reset --soft <that sha>`, then one commit whose message passes `check commit`, then push with force-with-lease.
+   - `commit` → squash the branch's commits into one: first `git merge-base origin/<base> HEAD`, then `git reset --soft <that sha>`, then one commit whose message passes `check commit`, then `port-push <branch>`.
    - `body` or `cross-surface` → rewrite the pull request body, run `check pr-body`, then `gh pr edit --body-file`.
    - Never chase a `warn` line; it is not what failed the check.
 
@@ -142,7 +142,7 @@ The cockpit set `<labels.revising>` before it dispatched you, so there is no lab
 
 1b. **Read any recorded rebase decisions**, before the rebase. Find the newest `## Gate cleared` comment that is newer than the newest `## Pipeline Escalation`, and parse its `### Rebase decisions` lines (`` - D<n> `path` — **<letter> <label>** ``) into `(D<n>, path, letter)`. Apply each to its matching hunk during step 2's rebase. A recorded decision whose hunk no longer exists (the base moved again) is **dropped and noted** in the commit body (step 5); a **new** ambiguous hunk with no recorded decision escalates again with fresh `D1..Dn` IDs. Never guess a decision from a stale one, and never apply one to a hunk it was not written for.
 
-2. **Check out the pull request branch — detached, to avoid worktree branch-lock.** `<branch>` is `headRefName` and `<base>` is `baseRefName`. Do **not** `git checkout -B <branch>`; it fails with "already used by worktree" when a stale worktree holds that branch. Use a detached checkout and push by refspec at the end.
+2. **Check out the pull request branch — detached, to avoid worktree branch-lock.** `<branch>` is `headRefName` and `<base>` is `baseRefName`. Do **not** `git checkout -B <branch>`; it fails with "already used by worktree" when a stale worktree holds that branch. Use a detached checkout and name the branch to `port-push` at the end.
 
    **Rebase onto the pull request's own `baseRefName`, not an assumed branch.** A pull request retargeted after it was opened will rebase onto the wrong history otherwise.
 
@@ -203,10 +203,10 @@ The cockpit set `<labels.revising>` before it dispatched you, so there is no lab
    <artifacts> check commit .temp/commit-msg.txt --issue <issue-number>
    git add -A
    git commit -F .temp/commit-msg.txt
-   git push --force-with-lease origin HEAD:<branch>
+   port-push <branch>
    ```
 
-   The push is by refspec from a detached HEAD, and force-with-lease because the branch was rebased. **Message format:** subject `#<issue-number> address review feedback` — or, in **operator-request mode**, `#<issue-number> address requested changes` — under 80 characters, no trailing period, a co-authorship trailer naming the model from `models.revise` — the validator is authoritative on the exact shape. **The commit body carries the details no comment does**, one line each: `Rebase: <file> (<strategy>)` for each reapplied or newly auto-resolved conflict, `Decisions: D1 B, D2 C` for any recorded rebase decisions step 1b applied, `D1 dropped — hunk no longer present` for one whose hunk is gone, `Follow-up: <note>` for a preexisting issue worth a ticket, and `Fixes R<c>-<id>` for each off-diff finding fixed (those have no thread). When nothing is committed, the same lines go in the final report. **When `commands.artifacts` is set**, run the `check commit` command above before every commit; a non-zero exit means rewrite `.temp/commit-msg.txt` and re-run it — never `git commit` past a failing check. Skip when `commands.artifacts` is null. Note the pushed SHA (`git rev-parse HEAD`) for the next step.
+   `port-push` pushes from the detached HEAD and forces only over history your rebase rewrote; never `git push`. It replaces your local commits with copies GitHub signs, so `HEAD`'s sha changes. **Message format:** subject `#<issue-number> address review feedback` — or, in **operator-request mode**, `#<issue-number> address requested changes` — under 80 characters, no trailing period, a co-authorship trailer naming the model from `models.revise` — the validator is authoritative on the exact shape. **The commit body carries the details no comment does**, one line each: `Rebase: <file> (<strategy>)` for each reapplied or newly auto-resolved conflict, `Decisions: D1 B, D2 C` for any recorded rebase decisions step 1b applied, `D1 dropped — hunk no longer present` for one whose hunk is gone, `Follow-up: <note>` for a preexisting issue worth a ticket, and `Fixes R<c>-<id>` for each off-diff finding fixed (those have no thread). When nothing is committed, the same lines go in the final report. **When `commands.artifacts` is set**, run the `check commit` command above before every commit; a non-zero exit means rewrite `.temp/commit-msg.txt` and re-run it — never `git commit` past a failing check. Skip when `commands.artifacts` is null. Note the pushed SHA (`git rev-parse HEAD`) for the next step.
 
    **No-op case:** if step 3 skipped every flagged item as genuinely not an issue, there is nothing staged — or, in operator-request mode, the requested change is already present at head. **`git status --porcelain` empty** → skip the commit and the push entirely — report `no new commit (every finding skipped)`, or `no new commit (already present)` in operator-request mode, rather than committing nothing or forcing an empty commit.
 
@@ -260,7 +260,7 @@ Entered **instead of** the Work steps above when refresh mode applies (see Pre-f
 
 3. **Conflicts** → the **Rebase conflict protocol** in the Work section's step 2, unchanged: auto-resolve the structurally unambiguous, otherwise abort and comment `## Pipeline Escalation`. On escalation add `<labels.needsYou>` on the pull request and the issue, keeping `<labels.revising>`, and end with a plain report.
 4. **No-op check.** If `git rev-parse HEAD` equals the recorded `headRefOid`, the rebase changed nothing: **skip the push**, then take step 6's exit and report `refresh: no-op (already current)`. **Never** fabricate an empty commit to force a deployment.
-5. **Push.** `git push --force-with-lease origin HEAD:<headRefName>`.
+5. **Push.** `port-push <headRefName>`, then `git rev-parse HEAD` for the new SHA.
 6. **Handoff — the exit.** Compare-and-swap: re-read labels (`gh pr view <pr-number> --repo <repo> --json labels`) immediately before this edit — the last read was steps ago. Then `gh pr edit <pr-number> --repo <repo> --remove-label "<labels.revising>" --add-label "<labels.reviewing>"`, then the same compare-and-swap on the linked issue. If `<labels.revising>` is no longer present on the re-read, apply the label-cas contract's step 3 instead. Report the new SHA. **No pull request comment.**
 
    Refresh mode always exits at `<labels.reviewing>` or with `<labels.needsYou>` added.

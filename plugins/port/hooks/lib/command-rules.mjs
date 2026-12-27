@@ -76,6 +76,80 @@ export function pluginInstallMutation(command) {
 // missing one means the loop below treats that value as the subcommand itself and gives up.
 const GIT_VALUE_FLAGS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--super-prefix']);
 
+// One quoted run, escape, command separator, blank or plain run at a time.
+const LEXEME = /'[^']*'|"(?:\\.|[^"\\])*"|\\\r?\n|\\.|[;&|()`\r\n]+|[ \t]+|[^'"\\;&|()` \t\r\n]+|./gs;
+const SEPARATOR = /^[;&|()`\r\n]/;
+const ASSIGNMENT = /^[A-Za-z_]\w*=/;
+const PREFIXES = new Set(['env', 'command', 'exec', 'sudo', 'nohup', 'time', 'timeout', 'if', 'then', 'else', 'elif', 'while', 'until', 'do', '!', '{', '.']);
+// The flag each shell takes its script after.
+const SHELL_FLAGS = new Map([
+  ...['bash', 'sh', 'zsh', 'dash'].map((shell) => [shell, /^-[a-z]*c$/]),
+  ...['powershell', 'pwsh'].map((shell) => [shell, /^-(c|command)$/i]),
+  ['cmd', /^\/\/?c$/i],
+]);
+const EVALS = new Set(['eval', 'iex', 'invoke-expression']);
+
+/** The words of each simple command in `command`; a quoted run stays one word. */
+function segments(command) {
+  const found = [[]];
+  let word = null;
+  const end = () => {
+    if (word !== null) found.at(-1).push(word);
+    word = null;
+  };
+  for (const [lexeme] of command.matchAll(LEXEME)) {
+    if (SEPARATOR.test(lexeme)) {
+      end();
+      found.push([]);
+    } else if (/^\s|^\\\r?\n/.test(lexeme)) end();
+    else if (lexeme.startsWith('\\')) word = (word ?? '') + lexeme.slice(1);
+    else word = (word ?? '') + (/^(['"]).*\1$/s.test(lexeme) ? lexeme.slice(1, -1) : lexeme);
+  }
+  end();
+  return found;
+}
+
+const programOf = (word) => word.replace(/^.*[\\/]/, '').replace(/\.exe$/i, '').toLowerCase();
+
+/** True when any command, including one handed to a nested shell or `eval`, satisfies `test`. */
+function runs(command, test) {
+  return segments(command).some((words) => {
+    let start = 0;
+    // A prefix's own flags and durations are skipped with it.
+    while (start < words.length && (ASSIGNMENT.test(words[start]) || PREFIXES.has(words[start]) || (start > 0 && /^(-|\d)/.test(words[start])))) start++;
+    const [program = '', ...args] = words.slice(start);
+    const name = programOf(program);
+    if (EVALS.has(name)) return runs(args.join(' '), test);
+    if (SHELL_FLAGS.has(name)) {
+      const flag = args.findIndex((arg) => SHELL_FLAGS.get(name).test(arg));
+      return flag !== -1 && runs(args.slice(flag + 1).join(' '), test);
+    }
+    return test(name, args);
+  });
+}
+
+function isPush(name, args) {
+  if (name !== 'git') return false;
+  let index = 0;
+  while (args[index]?.startsWith('-')) index += GIT_VALUE_FLAGS.has(args[index]) || args[index] === '--config-env' ? 2 : 1;
+  return args[index] === 'push' || args[index] === 'send-pack';
+}
+
+/** True when `command` runs `git push` or `git send-pack`; quoted text such as a commit message never matches. */
+export function invokesGitPush(command) {
+  return runs(command, isPush);
+}
+
+/** PowerShell's backslashes are path separators, and it assigns and nests with syntax Bash lacks. */
+const fromPowerShell = (command) => command.replaceAll('\\', '/').replace(/\$[\w:]+\s*=|[{}]/g, ';');
+
+/** `gh`, `git push` or neither: what a PowerShell command runs that port doesn't allow there. */
+export function powerShellViolation(command) {
+  const script = fromPowerShell(command);
+  if (runs(script, isPush)) return 'git push';
+  return runs(script, (name, args) => name === 'gh' || (name === 'start-process' && programOf(args[0] ?? '') === 'gh')) ? 'gh' : null;
+}
+
 /** True when `command` invokes `git checkout`/`git switch`, plain or via `git -C <path>
  *  checkout` — closes a cockpit-session escape from its own startup refusal. */
 export function switchesBranch(command) {

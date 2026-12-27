@@ -103,7 +103,7 @@ If not labeled `<labels.implementing>`, or labeled `<labels.needsYou>`, stop imm
 
 **Label invariant.** A second state label alongside `<labels.implementing>` is a state the label protocol says is impossible. `<labels.port>` never counts toward this. Stop immediately, change nothing, and report the item, `<labels.implementing>`, and the co-present label actually found.
 
-**Record the issue's assignee login** from `assignees` — an in-flight pipeline item carries exactly one, by the invariant in `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Multi-operator partitioning". You use it when opening the pull request so it lands in that operator's cockpit queue. If the issue has **no** assignee, use `@me`.
+**Record the issue's assignee login** from `assignees` — an in-flight pipeline item carries exactly one, by the invariant in `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Multi-operator partitioning". You use it when opening the pull request so it lands in that operator's cockpit queue. If the issue has **no** assignee, use the login after `operator @` in the output of `gh port-identity`.
 
 **Existing-work lookup.** Before the label swap, confirm no open pull request already exists for this issue — Route 1 of #209, a second implementation over work that already landed:
 
@@ -189,7 +189,7 @@ No label swap — the cockpit set `<labels.implementing>` before it dispatched y
 
    **When `commands.artifacts` is set**, run the `check commit` command above before every commit. A non-zero exit means rewrite `.temp/commit-msg.txt` and re-run it — never `git commit` past a failing check. Skip this when `commands.artifacts` is null.
 
-   **Push a checkpoint after every commit**, so a killed run leaves the branch behind it, not nothing. **Fresh branch, first commit** — push to the session branch when there is one: `git push -u origin HEAD:<session branch>`. Otherwise derive the slug once and never re-derive it: `git push -u origin HEAD:N-ticket-name-in-kebab-case`. Every checkpoint after reuses the same name: `git push origin HEAD:<branch>`. **Adopted branch, every commit** — `git push --force-with-lease origin HEAD:<branch>`: the rebase already rewrote history, and the lease is also what stops a second agent clobbering a branch it never read.
+   **Push a checkpoint after every commit**, so a killed run leaves the branch behind it, not nothing. Push with `port-push`, never `git push`: it has GitHub sign each commit as port-agent[bot]. **Fresh branch, first commit** — push to the session branch when there is one: `port-push <session branch>`. Otherwise derive the slug once and never re-derive it: `port-push N-ticket-name-in-kebab-case`. Every checkpoint after, on a fresh or an adopted branch, is `port-push <branch>` with the same name. It forces only over history your own rebase rewrote, and refuses a branch holding commits this worktree never had. A push replaces your local commits with the signed copies, so `HEAD`'s sha changes: read it afterwards.
 
 4. **Blockers — report back, stay resumable.** If something the plan did not cover blocks you and you cannot resolve it within the plan's intent: **push the checkpoint first**, by the same idiom as step 3 — the blocker may outlive this run, and the branch, not this run, is what a resumed attempt continues from. Then write the blocker text to `.temp/blocker-N.md` (the Write tool creates `.temp/`): `## Blocker`, a blank line, then `**Decision needed:** <one sentence naming the choice, options inline>`, then a blank line and the context — what is blocked, what was tried, the branch state. Never open with a status sentence. Then post it and leave every label alone:
 
@@ -221,8 +221,7 @@ No label swap — the cockpit set `<labels.implementing>` before it dispatched y
 6. **Final push, and open the pull request.** Push whatever remains, by the same idiom as every checkpoint before it — the adopted branch's name, or the session branch or slug chosen at the first checkpoint of a fresh branch, never a freshly derived one:
 
    ```bash
-   git push origin HEAD:<branch>                       # fresh branch, unchanged since the first checkpoint
-   git push --force-with-lease origin HEAD:<branch>     # adopted branch
+   port-push <branch>
    ```
 
    Then write the pull request body to `.temp/pr-N.md` (Write tool) following the **pull request description format** in `${CLAUDE_PLUGIN_ROOT}/docs/FORMATS.md` → "Pull request description" — the validator is authoritative on the exact shape. Carry any `**operator-only**` prefix from the issue's `## Testing` into `## Testing plan` **verbatim** — it is the only thing telling the human which box only they can tick.
@@ -247,7 +246,7 @@ No label swap — the cockpit set `<labels.implementing>` before it dispatched y
      --head <branch>
    ```
 
-   `--assignee` is the **issue's assignee login recorded in pre-flight** (`@me` if the issue had none) — the pull request must carry the same owner as its issue or it never appears in that operator's cockpit queue. **Substitute the literal login string you read in pre-flight; never use `$(...)` command substitution**, which is not allowlisted and would silently produce an empty argument.
+   `--assignee` is the **issue's assignee login recorded in pre-flight** (the `gh port-identity` operator login if the issue had none) — the pull request must carry the same owner as its issue or it never appears in that operator's cockpit queue. **Substitute the literal login string you read in pre-flight; never use `$(...)` command substitution**, which is not allowlisted and would silently produce an empty argument.
 
    **Always pass both labels.** `<labels.port>` marks every pipeline pull request, and the approval gate keys on it only when the workflow exists (`/port:init` step 6); `<labels.reviewing>` is the state the pull request enters at.
 

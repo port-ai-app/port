@@ -138,6 +138,7 @@ if (configRoot) {
       cockpitFilePath,
       repo: config?.repo,
       approvedLabel,
+      appSession: Boolean(process.env.PORT_TOKEN_BRIDGE_URL),
     });
     const logDir = join(baseRoot, '.port');
     const actor = actorOf(result.who) ?? `session:${field(payload?.session_id, 40) || 'unknown'}`;

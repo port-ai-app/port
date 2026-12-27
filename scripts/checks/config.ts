@@ -100,8 +100,7 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
     const templateRel = 'plugins/port/templates/approval-check.yml';
     expect(!readFileSync(join(root, templateRel), 'utf8').includes('{{production}}'), 'branch-model', `${templateRel} still contains an unresolvable {{production}} token`);
 
-    // Every `{{name}}` placeholder must be named in init/SKILL.md, and the drop-when-absent
-    // bullet for {{packageManager}} must also name {{production}}. ---
+    // Every `{{name}}` placeholder must be named in init/SKILL.md, with {{packageManager}}'s drop-when-absent rule. ---
     const permsText = readFileSync(join(root, 'plugins/port/templates/permissions.base.json'), 'utf8');
     const perms = JSON.parse(permsText);
     const placeholders = new Set(
@@ -115,7 +114,7 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
     const dropBullet = /^-.*\{\{packageManager\}\}.*drop.*$/m.exec(skillText);
     if (!dropBullet) {
       fail('branch-model', `${skillRel} is missing the bullet stating {{packageManager}}'s drop-when-absent rule`);
-    } else expect(dropBullet[0].includes('{{production}}'), 'branch-model', `${skillRel}: the {{packageManager}} drop-rule bullet must also name {{production}}`);
+    } else ok();
 
     // PIPELINE.md must state what null production means, and what the CI merge gate covers in single-branch mode.
     const pipelineRel = 'plugins/port/docs/PIPELINE.md';

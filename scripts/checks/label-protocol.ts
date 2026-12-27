@@ -92,7 +92,7 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
     !(preflightIdx < lsRemoteIdx && lsRemoteIdx < labelSwapIdx)), 'label-protocol', `${rel}'s Pre-flight is missing the resume-branch lookup ('git ls-remote --heads origin')`);
 
     // The first checkpoint push must land before the checks step, since a killed run never reaches a push gated behind every check passing.
-    const firstPushIdx = text.indexOf('git push');
+    const firstPushIdx = text.indexOf('`port-push ');
     const runChecksIdx = text.indexOf('**Run the checks.**');
     expect(!(firstPushIdx === -1 || runChecksIdx === -1 || !(firstPushIdx < runChecksIdx)), 'label-protocol', `${rel} does not push a checkpoint before its 'Run the checks' step — a killed run must leave a pushed branch behind it`);
 

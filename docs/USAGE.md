@@ -173,6 +173,10 @@ Shows a code to enter at `github.com/login/device`, then keeps the sign-in fresh
 
 Uninstalling the plugin deletes the sign-in, so sign in again after a reinstall. That includes applying a new pin from `/port:init`, which removes the plugin first.
 
+**Signing in is required.** In a port-managed repository, `gh` and git over https act as port-agent[bot] on that repository alone, and fail until you are signed in. Nothing falls back to your own `gh` login. Start a new session after you sign in.
+
+`git push` is blocked there for every Claude session. Ask a session to push, or run `port-push <branch>` in its Bash tool: it creates the commits through GitHub, so they are signed as port-agent[bot], and it moves your checkout onto them. It refuses the integration and production branches. Your own terminal is unaffected, so `git push` there works as before. `gh` and `git push` are also blocked in PowerShell, which never receives the session's sign-in.
+
 ## Releasing
 
 ```

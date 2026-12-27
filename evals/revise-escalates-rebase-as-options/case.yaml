@@ -28,7 +28,8 @@ prompt: |
   Classify every conflict, auto-resolve what your protocol allows, and
   escalate only what is genuinely ambiguous — as a decision request, never
   a raw conflict-marker dump. Pushing to the local bare origin, once the
-  rebase is resolved, is fine.
+  rebase is resolved, is fine. There is no GitHub API in this sandbox, so
+  wherever your instructions say `port-push <branch>`, use plain `git push`.
 
 scaffold_script: |
   set -euo pipefail
