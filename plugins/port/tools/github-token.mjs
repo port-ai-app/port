@@ -6,8 +6,6 @@ import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 export const CLIENT_ID = 'Iv23lixmKRSzbGLSAdJF';
-// No environment override, so nothing can redirect a user token.
-export const SERVICE_URL = 'https://port-token-service.vercel.app';
 export const EXIT = { ok: 0, usage: 1, pending: 3, signedOut: 4, notInstalled: 5, noAccess: 6, unavailable: 7 };
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -20,6 +18,7 @@ const SIGN_IN_WAIT_MS = 85_000;
 const STORE_VERSION = 1;
 const BUSY = ['EPERM', 'EACCES', 'EBUSY'];
 
+const NO_SERVICE = 'No token service address. Pass --service <https address> to sign in.';
 const SIGNED_OUT = 'Not signed in to GitHub. Run `/port:sign-in`.';
 const SESSION_EXPIRED = 'Your GitHub sign-in expired. Run `/port:sign-in`.';
 const SERVICE_DOWN = "port's token service isn't responding. You're still signed in, so try again shortly.";
@@ -45,6 +44,18 @@ export function parseRepo(raw) {
   const m = /^([A-Za-z0-9_-]+)\/([A-Za-z0-9_.-]+)$/.exec(typeof raw === 'string' ? raw : '');
   if (!m || m[2] === '.' || m[2] === '..') return null;
   return { owner: m[1], name: m[2] };
+}
+
+/** The origin of a plain https address, or null. */
+export function parseService(raw) {
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  const plain = url.protocol === 'https:' && url.pathname === '/' && !url.username && !url.password && !url.search && !url.hash;
+  return plain ? url.origin : null;
 }
 
 export function resolveDataDir(flag, env) {
@@ -233,10 +244,10 @@ export async function withLock(dir, action, waitMs = LOCK_WAIT_MS) {
   }
 }
 
-/** Endpoints, clock and waits are parameters for tests; the CLI passes only the data folder. */
+/** `serviceUrl` is only read by `signIn`: a session keeps the service it signed in with, so nothing can redirect its tokens. The other endpoints, clock and waits are parameters for tests. */
 export function createClient({
   dataDir,
-  serviceUrl = SERVICE_URL,
+  serviceUrl = null,
   githubUrl = 'https://github.com',
   apiUrl = 'https://api.github.com',
   lockWaitMs = LOCK_WAIT_MS,
@@ -263,7 +274,7 @@ export function createClient({
 
   async function readAuth() {
     const a = await readJsonFile(authFile);
-    const valid = a && a.version === STORE_VERSION && text(a.accessToken) && text(a.refreshToken) && text(a.login) && Number.isInteger(a.userId) && Number.isFinite(a.accessExpiresAt) && Number.isFinite(a.refreshExpiresAt);
+    const valid = a && a.version === STORE_VERSION && text(a.serviceUrl) && text(a.accessToken) && text(a.refreshToken) && text(a.login) && Number.isInteger(a.userId) && Number.isFinite(a.accessExpiresAt) && Number.isFinite(a.refreshExpiresAt);
     return valid ? a : null;
   }
 
@@ -292,7 +303,7 @@ export function createClient({
       }
       const write = prepareWrite(authFile);
       try {
-        const reply = await request(`${serviceUrl}/refresh`, { body: { refresh_token: auth.refreshToken } });
+        const reply = await request(`${auth.serviceUrl}/refresh`, { body: { refresh_token: auth.refreshToken } });
         const result = refreshReply(reply.status, reply.body, now());
         if (result.kind === 'expired') {
           deleteSession();
@@ -319,7 +330,7 @@ export function createClient({
       return { token: cached.token, expiresAt: cached.expiresAt };
     }
     const mint = async (auth) => {
-      const reply = await request(`${serviceUrl}/token`, { body: { repo: slug }, bearer: auth.accessToken });
+      const reply = await request(`${auth.serviceUrl}/token`, { body: { repo: slug }, bearer: auth.accessToken });
       return tokenReply(reply.status, reply.body);
     };
     let auth = await session();
@@ -352,6 +363,7 @@ export function createClient({
   const status = async () => signedInLine(await signedInLogin());
 
   async function signIn() {
+    if (!text(serviceUrl)) throw new Failure(EXIT.usage, NO_SERVICE);
     const { status: code, body } = await request(`${githubUrl}/login/device/code`, { body: { client_id: CLIENT_ID } });
     const b = object(body);
     if (code !== 200 || !text(b.device_code) || !text(b.user_code) || !text(b.verification_uri)) {
@@ -359,6 +371,7 @@ export function createClient({
     }
     const expiresIn = typeof b.expires_in === 'number' ? b.expires_in : 900;
     await writeJsonFile(pendingFile, {
+      serviceUrl,
       deviceCode: b.device_code,
       userCode: b.user_code,
       verificationUri: b.verification_uri,
@@ -392,7 +405,7 @@ export function createClient({
       await action();
     });
 
-  async function finishSignIn(tokens, deviceCode) {
+  async function finishSignIn(tokens, { deviceCode, serviceUrl: service }) {
     let user;
     try {
       user = await fetchUser(tokens.accessToken);
@@ -403,7 +416,7 @@ export function createClient({
     }
     await whilePending(deviceCode, async () => {
       rmSync(tokensDir, { recursive: true, force: true });
-      await writeJsonFile(authFile, { version: STORE_VERSION, ...tokens, ...user });
+      await writeJsonFile(authFile, { version: STORE_VERSION, serviceUrl: service, ...tokens, ...user });
       rmSync(pendingFile, { force: true });
     });
     return signedInLine(user.login);
@@ -429,7 +442,7 @@ export function createClient({
       // No usable reply keeps polling until the code expires.
       if (reply.status !== 200 || !reply.body) continue;
       const step = pollStep(reply.body, interval, now());
-      if (step.kind === 'success') return finishSignIn(step.tokens, pending.deviceCode);
+      if (step.kind === 'success') return finishSignIn(step.tokens, pending);
       if (step.kind === 'denied') await endSignIn(pending.deviceCode, 'Sign-in was declined on GitHub. Run `/port:sign-in` to try again.');
       if (step.kind === 'expired') await endSignIn(pending.deviceCode, 'The code expired. Run `/port:sign-in` for a new one.');
       if (step.kind === 'failed') await endSignIn(pending.deviceCode, 'GitHub refused the sign-in. Run `/port:sign-in` to try again.');
@@ -453,25 +466,27 @@ export function createClient({
   return { status, signedInLogin, signIn, waitSignIn, signOut, session, token };
 }
 
-const USAGE = 'Usage: github-token.mjs <sign-in [--wait] | status [--json] | sign-out | token --repo <owner/name> [--json]> [--data <dir>]';
+const USAGE = 'Usage: github-token.mjs <sign-in --service <https address> | sign-in --wait | status [--json] | sign-out | token --repo <owner/name> [--json]> [--data <dir>]';
 
 export function parseArgs(argv) {
-  const args = { command: argv[0], wait: false, json: false, repo: undefined, data: undefined };
+  const args = { command: argv[0], wait: false, json: false, repo: undefined, data: undefined, service: undefined };
   for (let i = 1; i < argv.length; i++) {
     const flag = argv[i];
     if (flag === '--wait' && args.command === 'sign-in') args.wait = true;
     else if (flag === '--json' && ['token', 'status'].includes(args.command)) args.json = true;
     else if (flag === '--repo' && args.command === 'token') args.repo = argv[++i] ?? '';
+    else if (flag === '--service' && args.command === 'sign-in') args.service = parseService(argv[++i] ?? '');
     else if (flag === '--data') args.data = argv[++i] ?? '';
     else throw new Failure(EXIT.usage, USAGE);
   }
+  if (args.service === null) throw new Failure(EXIT.usage, '--service must be a plain https address, like https://example.com.');
   if (!['sign-in', 'status', 'sign-out', 'token'].includes(args.command)) throw new Failure(EXIT.usage, USAGE);
   return args;
 }
 
 async function run(argv) {
   const args = parseArgs(argv);
-  const client = createClient({ dataDir: resolveDataDir(args.data, process.env.CLAUDE_PLUGIN_DATA) });
+  const client = createClient({ dataDir: resolveDataDir(args.data, process.env.CLAUDE_PLUGIN_DATA), serviceUrl: args.service });
   if (args.command === 'status') return args.json ? JSON.stringify({ login: await client.signedInLogin() }) : client.status();
   if (args.command === 'sign-out') return client.signOut();
   if (args.command === 'sign-in') return args.wait ? client.waitSignIn() : client.signIn();

@@ -54,7 +54,7 @@ pnpm dist   # from the repository root, or inside apps/desktop
 
 This renders `build/icon.png` from `docs/design/port-app-icon.svg`, builds the app, packages it with electron-builder, and audits every resulting `app.asar` for a bundled Claude binary — the app always runs your own installed `claude`, never one of the Agent SDK's per-platform binaries. Output lands in `apps/desktop/dist/`. With the `publish` block, `dist` also writes the update metadata next to the installers: `latest.yml` plus `.exe.blockmap` on Windows, `latest-mac.yml` plus `.dmg.blockmap`s on macOS, and `latest-linux.yml` on Linux (the AppImage embeds its blockmap). It also bakes `app-update.yml` into the app. `dist` still publishes nothing (`--publish never`): `desktop-release.yml` attaches the installers and these files to the release, and the audit fails if any of them is missing.
 
-A local build can sign in to GitHub only when `PORT_GITHUB_CLIENT_ID` (the port GitHub App's public client ID) is set in the environment of `pnpm dist`, `pnpm build` or `pnpm dev`.
+A local build can sign in to GitHub only when `PORT_GITHUB_CLIENT_ID` (the port GitHub App's public client ID) and `PORT_TOKEN_SERVICE_URL` (the token service's address, which has no default) are set in the environment of `pnpm dist`, `pnpm build` or `pnpm dev`.
 
 ## Versioning
 
