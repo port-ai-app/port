@@ -96,11 +96,11 @@ export function githubUnavailableBanner(failure: PipelineFailureKind, message: s
       return { message: `GitHub refused access, so dispatch is paused. ${message.replace(/\.$/, '')}.`, retry: false }
     case 'storage-unavailable':
       return { message: "port can't securely store a GitHub sign-in on this system, so dispatch is paused.", retry: false }
-    default: {
-      const detail = message.replace(/\.$/, '')
-      const cause = detail === "Couldn't reach GitHub" ? detail : `Couldn't reach GitHub: ${detail}`
-      return { message: `${cause}. Retrying automatically.`, retry: false }
-    }
+    case 'network':
+    case 'timeout':
+      return { message: "Couldn't reach GitHub. Retrying automatically.", retry: false }
+    default:
+      return { message: `Couldn't reach GitHub: ${message.replace(/\.$/, '')}. Retrying automatically.`, retry: false }
   }
 }
 

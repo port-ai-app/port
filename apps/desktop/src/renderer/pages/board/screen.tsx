@@ -129,7 +129,7 @@ export function BoardScreen() {
   const deps: Dependency[] = [reposListDependency(reposQuery), snapshotDependency(query)]
   if (snapshot !== null) {
     deps.push(snapshot.runStates.store.kind === 'unread' ? { kind: 'pending' } : { kind: 'settled' })
-    const github = boardGithubRead(snapshot)
+    const github = boardGithubRead(snapshot, repo)
     deps.push(github.kind === 'failed' ? { kind: 'failed', reason: githubReadFailedCopy(github.failure, github.message) } : github)
   }
   const { readiness, retry } = useReadiness(deps, [() => refresh.request({}), () => reposQuery.refetch()])

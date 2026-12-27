@@ -67,6 +67,22 @@ describe('lost GitHub access', () => {
     expect(failureOf(snapshot)).toBeUndefined()
   })
 
+  it('drops an earlier GitHub failure once only the Linear half fails', async () => {
+    const linear = { ...ENTRY, config: { ...ENTRY.config, tracker: 'linear' as const } }
+    let failedHalf: 'issue' | 'pull-request' = 'pull-request'
+    const harness = watcherRig({
+      repositories: [linear],
+      platform: { githubHttp: offlineGithub, git: fakeGit({ worktreeList: 0 }) },
+      engine: { refreshGithub: () => Promise.resolve({ ok: false, at: '2026-01-01T00:00:00Z', error: 'gone', failureKind: 'app-not-installed', failedHalf }) },
+    })
+    const watcher = harness.watch()
+    expect(failureOf(await watcher.refresh({ source: 'github' }))?.kind).toBe('app-not-installed')
+    failedHalf = 'issue'
+    harness.clock.advance(61_000)
+
+    expect(failureOf(await watcher.refresh({ source: 'github' }))).toBeUndefined()
+  })
+
   it('reports an outage that fails twice and clears it on the next good read', async () => {
     const { world, read } = rig()
     await read(0)

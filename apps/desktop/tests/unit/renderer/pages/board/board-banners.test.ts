@@ -14,7 +14,9 @@ describe('githubUnavailableBanner', () => {
     { kind: 'service-unreachable', expected: /Nothing runs under your own login/, retry: true },
     { kind: 'unauthenticated', expected: /signed out, so dispatch is paused/, retry: false },
     { kind: 'forbidden', expected: /refused access.*boom\.$/, retry: false },
-    { kind: 'network', expected: /Couldn't reach GitHub: boom\. Retrying automatically\./, retry: false },
+    { kind: 'network', expected: /^Couldn't reach GitHub\. Retrying automatically\.$/, retry: false },
+    { kind: 'timeout', expected: /^Couldn't reach GitHub\. Retrying automatically\.$/, retry: false },
+    { kind: 'unknown', expected: /Couldn't reach GitHub: boom\. Retrying automatically\./, retry: false },
   ])('$kind', ({ kind, expected, retry }) => {
     const banner = githubUnavailableBanner(kind, 'boom')
 

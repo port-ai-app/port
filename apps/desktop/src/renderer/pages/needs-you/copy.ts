@@ -296,6 +296,8 @@ export function needsYouGithubFailedCopy(repo: string, kind: PipelineFailureKind
   switch (kind) {
     case 'unauthenticated':
       return 'port is signed out of GitHub — sign in from Settings.'
+    case 'storage-unavailable':
+      return "port can't securely store a GitHub sign-in on this system."
     case 'app-not-installed':
       return 'The port GitHub App is not installed on this repository.'
     case 'service-unreachable':

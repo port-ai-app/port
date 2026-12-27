@@ -274,8 +274,12 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
       githubFailures.delete(entry.id)
       return
     }
-    // The issue half of a Linear repository says nothing about GitHub.
-    if (!outcome.failureKind || (outcome.failedHalf === 'issue' && entry.config.tracker === 'linear')) return
+    // The issue half of a Linear repository says nothing about GitHub, so an earlier answer no longer stands.
+    if (outcome.failedHalf === 'issue' && entry.config.tracker === 'linear') {
+      githubFailures.delete(entry.id)
+      return
+    }
+    if (!outcome.failureKind) return
     githubFailures.set(entry.id, { kind: outcome.failureKind, message: outcome.error ?? 'unknown error' })
   }
 
