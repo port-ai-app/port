@@ -1,3 +1,5 @@
+import { refusal } from '@/lib/log.ts'
+
 export interface GitHubUser {
   id: number
   login: string
@@ -20,7 +22,7 @@ export async function getUser(userToken: string): Promise<GitHubUser> {
     headers: { Authorization: `Bearer ${userToken}`, Accept: 'application/vnd.github+json' },
   })
   if (res.status === 401) throw Object.assign(new Error('invalid user token'), { status: 401 })
-  if (!res.ok) throw new Error(`user fetch failed: ${res.status}`)
+  if (!res.ok) throw new Error(`user fetch failed: ${await refusal(res)}`)
   const data = (await res.json()) as { id: number; login: string }
   return { id: data.id, login: data.login }
 }
@@ -36,7 +38,7 @@ export async function installationRepos(
     const res = await fetch(url, {
       headers: { Authorization: `Bearer ${userToken}`, Accept: 'application/vnd.github+json' },
     })
-    if (!res.ok) throw new Error(`installation repos fetch failed: ${res.status}`)
+    if (!res.ok) throw new Error(`installation repos fetch failed: ${await refusal(res)}`)
     const data = (await res.json()) as { repositories: RepoEntry[]; total_count: number }
     repos.push(...data.repositories)
     const link = res.headers.get('link') ?? ''
