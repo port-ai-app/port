@@ -173,7 +173,8 @@ function repoRows(
     const stageNumbers = new Set(stageSessions.flatMap((s) => (s.stage !== null ? [ticketNumberOf(s.stage, index)] : [])))
 
     const held = holdOf(entry)
-    const appNotInstalled = repoState !== undefined && !repoState.ok && repoState.reason === 'github-unavailable' && repoState.kind === 'app-not-installed'
+    const appNotInstalled = (repoState !== undefined && !repoState.ok && repoState.reason === 'github-unavailable' && repoState.kind === 'app-not-installed')
+      || snapshot?.health.find((h) => h.repoId === entry.id)?.githubFailure?.kind === 'app-not-installed'
     return {
       ready: true,
       repoId: entry.id,

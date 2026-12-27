@@ -64,8 +64,8 @@ describe('connectionOverview repository lines', () => {
     { name: 'fresh', github: source({ lastSuccessAt: ago(90_000) }), state: 'GitHub read 1m ago', tone: 'success' },
     { name: 'late', github: source({ lastSuccessAt: ago(3 * BASE) }), state: 'GitHub read 3m ago · late', tone: 'attention' },
     { name: 'stale', github: source({ lastSuccessAt: ago(6 * BASE) }), state: 'GitHub read 6m ago · not updating', tone: 'danger' },
-    { name: 'failing with a prior read', github: source({ lastSuccessAt: ago(3 * BASE), consecutiveFailures: 1 }), state: 'GitHub read 3m ago · failing', tone: 'danger' },
-    { name: 'failing never read', github: source({ lastSuccessAt: null, consecutiveFailures: 1 }), state: 'GitHub never read · failing', tone: 'danger' },
+    { name: 'failing with a prior read', github: source({ lastSuccessAt: ago(3 * BASE), consecutiveFailures: 2 }), state: 'GitHub read 3m ago · failing', tone: 'danger' },
+    { name: 'failing never read', github: source({ lastSuccessAt: null, consecutiveFailures: 2 }), state: 'GitHub never read · failing', tone: 'danger' },
     {
       name: 'rate-limited',
       github: source({ lastSuccessAt: ago(10 * BASE), consecutiveFailures: 1, deferredUntil: FUTURE }),

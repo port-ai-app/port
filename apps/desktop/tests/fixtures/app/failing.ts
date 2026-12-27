@@ -54,11 +54,14 @@ export function fixtureAppFailureBoard(now: Date, kind: 'app-not-installed' | 's
   const nextDecisionAt = new Date(now.getTime() + SOURCE_BASE_INTERVAL_MS.github)
   const decision = planTick({ repository: widgets, unknownStreaks: createUnknownStreaks(), nextDecisionAt, now: () => now, reviewCycleCap: config.reviewCycleCap, startedTasks: [], refreshMemo: createRefreshMemo(), checkDispositions: config.checkDispositions, holdSessionRequired: true })
 
-  return {
-    ...board,
-    state: { ...board.state, repositories: board.state.repositories.map((repository) => (repository.repoId === WIDGETS_ID ? widgets : repository)) },
-    tick: board.tick.map((report) => (report.repoId === WIDGETS_ID ? decision : report)),
+  const tick = board.tick.map((report) => (report.repoId === WIDGETS_ID ? decision : report))
+  // A removed App is shown as it happens during use: the last good rows stay and health carries the failure.
+  if (kind === 'app-not-installed') {
+    const health = board.health.map((entry) => (entry.repoId === WIDGETS_ID ? { ...entry, githubFailure: { kind, message: kind } } : entry))
+    return { ...board, health, tick }
   }
+
+  return { ...board, state: { ...board.state, repositories: board.state.repositories.map((repository) => (repository.repoId === WIDGETS_ID ? widgets : repository)) }, tick }
 }
 
 function widgetsFailingHealth(now: Date): RepositoryHealth {

@@ -7,6 +7,7 @@ import type { DispatchOwner } from '@/types/dispatch'
 import type { PipelineFailureKind } from '@/types/github'
 import type { TickHeld } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
+import { isFirstOutage } from '@/utils/github-access'
 import type { Gate, Hold } from '@/utils/pipeline/ticket'
 
 export type BoardGithubRead = { readonly kind: 'pending' } | { readonly kind: 'settled' } | { readonly kind: 'failed'; readonly failure: PipelineFailureKind; readonly message: string }
@@ -20,8 +21,8 @@ export function boardGithubRead(snapshot: BoardSnapshot): BoardGithubRead {
     if (!state.ok && state.reason === 'not-ready') continue
     ready += 1
     if (state.ok) continue
-    const attempted = snapshot.health.find((entry) => entry.repoId === state.repoId)?.github.lastAttemptAt ?? null
-    if (attempted === null) return { kind: 'pending' }
+    const github = snapshot.health.find((entry) => entry.repoId === state.repoId)?.github
+    if (github === undefined || github.lastAttemptAt === null || isFirstOutage(state.kind, github)) return { kind: 'pending' }
     failed += 1
     first ??= { failure: state.kind, message: state.message }
   }

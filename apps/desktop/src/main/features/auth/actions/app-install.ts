@@ -22,6 +22,10 @@ export const authAppInstall = defineAction({
         return { kind: 'not-installed', installUrl: result.installUrl ?? null }
       case 'service-unreachable':
         return { kind: 'service-unreachable' }
+      case 'github-unreachable':
+        return { kind: 'github-unreachable' }
+      case 'storage-unavailable':
+        return { kind: 'storage-unavailable' }
       case 'signed-out':
         return { kind: 'signed-out' }
       case 'forbidden':

@@ -7,7 +7,8 @@ import type { RepoId } from '@/utils/repos'
 import { BOARD_TRY_AGAIN_LABEL, githubUnavailableBanner, notReadyCopy } from '@/renderer/pages/board/copy'
 import { linearSetupBannerFor, ownershipBannerFor } from '@/renderer/pages/board/owner'
 import { storeBannerCopy } from '@/renderer/pages/board/tick'
-import type { RepositoryState } from '@/types/state'
+import type { PipelineFailureKind } from '@/types/github'
+import { isFirstOutage } from '@/utils/github-access'
 
 interface BoardBannersProps {
   readonly snapshot: BoardSnapshot
@@ -25,26 +26,33 @@ function StoreBanner({ snapshot }: { readonly snapshot: BoardSnapshot }) {
   )
 }
 
-function GithubUnavailableBanner({ state }: { readonly state: Extract<RepositoryState, { readonly ok: false; readonly reason: 'github-unavailable' }> }) {
+function GithubUnavailableBanner({ repo, kind, message }: { readonly repo: string; readonly kind: PipelineFailureKind; readonly message: string }) {
   const refresh = useActionMutation('board.refresh')
-  const banner = githubUnavailableBanner(state.kind, state.message)
+  const banner = githubUnavailableBanner(kind, message)
   return (
     <ErrorBanner
       tone="danger"
-      message={`${state.repo} — ${banner.message}`}
+      message={`${repo} — ${banner.message}`}
       action={banner.retry ? { label: BOARD_TRY_AGAIN_LABEL, onClick: () => void refresh.perform({ source: 'github' }) } : undefined}
     />
   )
 }
 
-function NotReadingBanner({ projection, repo }: { readonly projection: BoardProjection; readonly repo: RepoId | null }) {
-  const scoped = projection.notReady.filter((state) => state.repoId === repo)
-  if (scoped.length === 0) return null
+function NotReadingBanner({ snapshot, projection, repo }: BoardBannersProps) {
+  const health = snapshot.health.find((entry) => entry.repoId === repo)
+  const scoped = projection.notReady
+    .filter((state) => state.repoId === repo)
+    .filter((state) => state.reason !== 'github-unavailable' || health === undefined || !isFirstOutage(state.kind, health.github))
+  // A repository still showing its last good rows says why they stopped updating.
+  const loaded = snapshot.state.repositories.find((state) => state.repoId === repo)
+  const stale = loaded?.ok === true && health?.githubFailure !== undefined ? { repo: loaded.repo, ...health.githubFailure } : null
+  if (scoped.length === 0 && stale === null) return null
   return (
     <div className="flex flex-col gap-2 px-4 pt-3">
+      {stale === null ? null : <GithubUnavailableBanner {...stale} />}
       {scoped.map((state) => {
         if (state.reason === 'github-unavailable') {
-          return <GithubUnavailableBanner key={state.repoId} state={state} />
+          return <GithubUnavailableBanner key={state.repoId} repo={state.repo} kind={state.kind} message={state.message} />
         }
         return <ErrorBanner key={state.repoId} message={`${state.displayName} — ${notReadyCopy(state)}`} />
       })}
@@ -71,7 +79,7 @@ export function BoardBanners({ snapshot, projection, repo }: BoardBannersProps) 
   return (
     <>
       <StoreBanner snapshot={snapshot} />
-      <NotReadingBanner projection={projection} repo={repo} />
+      <NotReadingBanner snapshot={snapshot} projection={projection} repo={repo} />
       <RepoBanners snapshot={snapshot} repo={repo} />
     </>
   )

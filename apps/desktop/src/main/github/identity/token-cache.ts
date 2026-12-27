@@ -3,7 +3,7 @@ import type { Clock } from '@/types/platform'
 import type { GithubAuthClient } from '@/types/platform'
 import type { InstallationTokenRead, TokenProvider } from '@/types/token'
 import type { GitHubRepoRef } from '@/types/github'
-import type { IdentityService } from '@/types/identity'
+import type { IdentityService, UserTokenFailureKind } from '@/types/identity'
 
 /** Defaults to 5 minutes before `expiresAt` — well within GitHub's 1-hour lifetime. */
 const DEFAULT_MARGIN_MS = 5 * 60 * 1000
@@ -18,6 +18,18 @@ export interface TokenCacheOptions {
   readonly githubAuth: GithubAuthClient
   readonly clock: Clock
   readonly marginMs?: number
+}
+
+const USER_FAILURES: Record<UserTokenFailureKind, InstallationTokenRead> = {
+  'signed-out': { ok: false, kind: 'signed-out', message: 'Not signed in to GitHub.' },
+  'sign-in-expired': { ok: false, kind: 'signed-out', message: 'GitHub session expired — sign in again.' },
+  'storage-unavailable': { ok: false, kind: 'storage-unavailable', message: "port can't securely store a GitHub sign-in on this system." },
+  'service-unreachable': { ok: false, kind: 'service-unreachable', message: "port's token service is unreachable." },
+  'github-unreachable': { ok: false, kind: 'github-unreachable', message: "Couldn't reach GitHub." },
+}
+
+function userFailure(kind: UserTokenFailureKind): InstallationTokenRead {
+  return USER_FAILURES[kind]
 }
 
 function repoKey(repo: GitHubRepoRef): string {
@@ -35,11 +47,16 @@ export function createInstallationTokenCache(options: TokenCacheOptions): TokenP
   }
 
   async function fetchFresh(repo: GitHubRepoRef): Promise<InstallationTokenRead> {
-    const userTokenResult = await identity.userToken()
-    if (!userTokenResult.ok) {
-      return { ok: false, kind: userTokenResult.kind, message: userTokenResult.kind === 'signed-out' ? 'Not signed in to GitHub.' : 'GitHub sign-in service unreachable.' }
-    }
-    return githubAuth.mintInstallationToken(userTokenResult.token, repo.owner, repo.name)
+    const user = await identity.userToken()
+    if (!user.ok) return userFailure(user.kind)
+    const first = await githubAuth.mintInstallationToken(user.token, repo.owner, repo.name)
+    if (first.ok || first.kind !== 'signed-out') return first
+    // The service refused the user token before it expired here.
+    const renewed = await identity.tokenRejected(user.token)
+    if (!renewed.ok) return userFailure(renewed.kind)
+    const second = await githubAuth.mintInstallationToken(renewed.token, repo.owner, repo.name)
+    if (!second.ok && second.kind === 'signed-out') await identity.discardSession(renewed.token)
+    return second
   }
 
   async function get(repo: GitHubRepoRef, opts?: { readonly refresh?: boolean }): Promise<InstallationTokenRead> {

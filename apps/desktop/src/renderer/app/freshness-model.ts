@@ -26,7 +26,7 @@ function readAge(health: SourceHealth, now: Date): number | null {
 export function sourceFreshness(health: SourceHealth, baseIntervalMs: number, now: Date): Freshness {
   const ageMs = readAge(health, now)
   if (health.deferredUntil !== null && isDeferred(health, now)) return { kind: 'deferred', ageMs, until: health.deferredUntil }
-  if (health.consecutiveFailures > 0) return { kind: 'failing', ageMs }
+  if (health.consecutiveFailures > 1) return { kind: 'failing', ageMs }
   if (ageMs === null) return { kind: 'never-read' }
   if (ageMs > baseIntervalMs * STALE_FACTOR) return { kind: 'stale', ageMs }
   if (ageMs > baseIntervalMs * LATE_FACTOR) return { kind: 'late', ageMs }

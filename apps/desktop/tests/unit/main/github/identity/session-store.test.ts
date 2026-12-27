@@ -58,9 +58,18 @@ describe('createSessionStore.read', () => {
     expect(await store.read()).toBe('unavailable')
   })
 
-  it('returns unavailable on a plaintext backend', async () => {
-    const { store } = makeStore({ backend: 'basic_text' })
+  it.each(['basic_text', 'unknown'] as const)('returns unavailable on a %s backend', async (backend) => {
+    const { store } = makeStore({ backend })
     expect(await store.read()).toBe('unavailable')
+  })
+
+  it.each([
+    ['store-unreadable', 'unavailable'],
+    ['undecryptable', null],
+  ] as const)('reads a %s secret as %s', async (kind, expected) => {
+    const secrets = { ...makeStore().secrets, read: () => Promise.resolve({ ok: false as const, kind, message: kind }) }
+    const store = createSessionStore({ secrets, clock: createFakeClock(NOW) })
+    expect(await store.read()).toBe(expected)
   })
 
   it('returns the session after a successful write', async () => {

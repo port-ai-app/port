@@ -124,8 +124,8 @@ function notReady(repoId: RepoId): RepositoryState {
   return { ok: false, repoId, displayName: 'o/a', reason: 'not-ready', problem: { kind: 'directory-missing' } }
 }
 
-function healthOf(repoId: RepoId, lastAttemptAt: string | null): RepositoryHealth {
-  const github = { ...initialHealth('github'), lastAttemptAt }
+function healthOf(repoId: RepoId, lastAttemptAt: string | null, consecutiveFailures = 0): RepositoryHealth {
+  const github = { ...initialHealth('github'), lastAttemptAt, consecutiveFailures }
   return { repoId, github, sessions: initialHealth('sessions'), worktrees: initialHealth('worktrees'), denials: initialHealth('denials') }
 }
 
@@ -144,6 +144,8 @@ describe('boardGithubRead', () => {
       expected: { kind: 'failed', failure: 'unauthenticated', message: 'signed out' },
     },
     { name: 'one failed, one pending', repositories: [unavailable(REPO_A), unavailable(REPO_B)], health: [healthOf(REPO_A, ATTEMPTED), healthOf(REPO_B, null)], expected: { kind: 'pending' } },
+    { name: 'first outage', repositories: [unavailable(REPO_A)], health: [healthOf(REPO_A, ATTEMPTED, 1)], expected: { kind: 'pending' } },
+    { name: 'access lost on the first read', repositories: [unavailable(REPO_A, 'forbidden', 'no access')], health: [healthOf(REPO_A, ATTEMPTED, 1)], expected: { kind: 'failed', failure: 'forbidden', message: 'no access' } },
     { name: 'only not-ready repos', repositories: [notReady(REPO_A)], health: [], expected: { kind: 'settled' } },
     { name: 'no repos', repositories: [], health: [], expected: { kind: 'settled' } },
   ]

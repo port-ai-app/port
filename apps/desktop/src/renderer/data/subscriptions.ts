@@ -102,7 +102,8 @@ function reposListIsStale(client: QueryClient, snapshot: BoardSnapshot): boolean
 }
 
 function unavailableKinds(snapshot: BoardSnapshot): ReadonlyMap<RepoId, string | null> {
-  return new Map(snapshot.state.repositories.map((repo) => [repo.repoId, !repo.ok && repo.reason === 'github-unavailable' ? repo.kind : null]))
+  const reported = new Map(snapshot.health.map((entry) => [entry.repoId, entry.githubFailure?.kind ?? null]))
+  return new Map(snapshot.state.repositories.map((repo) => [repo.repoId, !repo.ok && repo.reason === 'github-unavailable' ? repo.kind : (reported.get(repo.repoId) ?? null)]))
 }
 
 /** The on-demand probes clear on the next sweep. The install probe mints a token, so it refetches only when that repository's failure changes. */
