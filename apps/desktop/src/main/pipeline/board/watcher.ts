@@ -5,6 +5,7 @@ import type { PipelineView } from '@/types/pipeline-state'
 import type { RateLimitInfo } from '@/types/github'
 import type { RepoId } from '@/utils/repos'
 import type { RepositoryEntry } from '@/utils/repos'
+import { reportedFailure } from '@/utils/github-access'
 import { DEFAULT_POLL_POLICY, SOURCE_KINDS, initialHealth, isDeferred } from '@/types/board'
 import type { BoardSnapshot, RepositoryHealth, SnapshotRead, SourceHealth, SourceKind } from '@/types/board'
 import { planTick } from '@/main/pipeline/tick/plan'
@@ -58,6 +59,7 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
   const githubRateLimit = new Map<RepoId, RateLimitInfo>()
   let projections: Promise<unknown> = Promise.resolve()
   const health = new Map<RepoId, RepositoryHealth>()
+  const githubFailures = new Map<RepoId, NonNullable<RepositoryHealth['githubFailure']>>()
   let sessionsHealth: SourceHealth = initialHealth('sessions')
   const inFlight = new Set<string>()
   const active = new Map<string, Promise<void>>()
@@ -160,6 +162,13 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
     }
   }
 
+  /** Added after the tick, which decides whether an outage has stopped new work yet. */
+  function withGithubFailure(repository: RepositoryHealth, tick: BoardSnapshot['tick']): RepositoryHealth {
+    const blind = tick.some((report) => report.repoId === repository.repoId && report.blind !== null)
+    const failure = reportedFailure({ failure: githubFailures.get(repository.repoId) ?? null, health: repository.github, blind })
+    return failure === null ? repository : { ...repository, githubFailure: failure }
+  }
+
   function assembleSnapshot(state: PipelineState): BoardSnapshot {
     const readyEntries = repositories.filter(isReady)
     const healthList = readyEntries.map((entry) => {
@@ -210,7 +219,7 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
     latest = {
       read,
       state,
-      health: healthList,
+      health: healthList.map((entry) => withGithubFailure(entry, tick)),
       policy: DEFAULT_POLL_POLICY,
       tick,
       runStates: runStatesOf(repositories.map((entry) => entry.id)),
@@ -260,6 +269,20 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
     return followUp
   }
 
+  function keepGithubFailure(entry: Extract<RepositoryEntry, { status: 'ready' }>, outcome: RefreshOutcome): void {
+    if (outcome.ok) {
+      githubFailures.delete(entry.id)
+      return
+    }
+    // The issue half of a Linear repository says nothing about GitHub, so an earlier answer no longer stands.
+    if (outcome.failedHalf === 'issue' && entry.config.tracker === 'linear') {
+      githubFailures.delete(entry.id)
+      return
+    }
+    if (!outcome.failureKind) return
+    githubFailures.set(entry.id, { kind: outcome.failureKind, message: outcome.error ?? 'unknown error' })
+  }
+
   async function readRepoSource(entry: Extract<RepositoryEntry, { status: 'ready' }>, kind: 'github' | 'worktrees' | 'denials'): Promise<void> {
     let outcome: RefreshOutcome
     if (kind === 'worktrees') {
@@ -288,6 +311,7 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
     } else {
       updated = afterFailure(previous, kind, now(), outcome.error ?? 'unknown error', kind === 'github' ? deferredUntil(outcome.rateLimit ?? null, outcome.failureKind ?? null) : null)
     }
+    if (kind === 'github') keepGithubFailure(entry, outcome)
     health.set(entry.id, { ...current, [kind]: updated })
   }
 

@@ -10,7 +10,7 @@ import type { AskQuestion, PendingInteraction } from '@/utils/hosting/controls'
 import type { InterruptedStage } from '@/types/stage'
 import type { Ticket, TicketRef } from '@/types/ticket'
 import type { PhaseTone } from '@/types/components'
-import type { BlockerRead, ClaimBlocker, PipelineItemKind } from '@/types/github'
+import type { BlockerRead, ClaimBlocker, PipelineFailureKind, PipelineItemKind } from '@/types/github'
 import type { TicketView } from '@/utils/pipeline/stages'
 import type { StuckRepoCause } from '@/utils/pipeline/stuck'
 
@@ -82,6 +82,8 @@ export interface RepositoryHealth {
   readonly sessions: SourceHealth
   readonly worktrees: SourceHealth
   readonly denials: SourceHealth
+  /** A lost access or an outage that has stopped new work; absent means nothing to report. */
+  readonly githubFailure?: { readonly kind: PipelineFailureKind; readonly message: string }
 }
 
 export interface PollPolicy {

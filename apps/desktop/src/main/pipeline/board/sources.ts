@@ -57,7 +57,7 @@ export async function refreshGithub(ctx: BoardReadContext, cache: SourceCache, p
 
   return fetch.ok
     ? { ok: true, at: fetch.fetchedAt, rateLimit: fetch.rateLimit, closed: fetch.closed, merged: fetch.merged, closedPulls: fetch.closedPulls, ...(orphans === undefined ? {} : { orphans }) }
-    : { ok: false, at: fetch.fetchedAt, error: fetch.message, failureKind: fetch.kind }
+    : { ok: false, at: fetch.fetchedAt, error: fetch.message, failureKind: fetch.kind, failedHalf: params.issues !== undefined && !params.issues.ok ? 'issue' : 'pull-request' }
 }
 
 /** A read that failed before GitHub was asked, such as a token that could not be minted. */

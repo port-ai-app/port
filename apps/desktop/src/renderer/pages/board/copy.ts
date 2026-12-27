@@ -94,8 +94,13 @@ export function githubUnavailableBanner(failure: PipelineFailureKind, message: s
       return { message: 'Sign in to GitHub under Settings → Connections. port is signed out, so dispatch is paused.', retry: false }
     case 'forbidden':
       return { message: `GitHub refused access, so dispatch is paused. ${message.replace(/\.$/, '')}.`, retry: false }
+    case 'storage-unavailable':
+      return { message: "port can't securely store a GitHub sign-in on this system, so dispatch is paused.", retry: false }
+    case 'network':
+    case 'timeout':
+      return { message: "Couldn't reach GitHub. Retrying automatically.", retry: false }
     default:
-      return { message: `Couldn't reach GitHub: ${message}. Retrying automatically.`, retry: false }
+      return { message: `Couldn't reach GitHub: ${message.replace(/\.$/, '')}. Retrying automatically.`, retry: false }
   }
 }
 
@@ -103,6 +108,7 @@ export function githubReadFailedCopy(failure: PipelineFailureKind, message: stri
   switch (failure) {
     case 'unauthenticated':
     case 'forbidden':
+    case 'storage-unavailable':
       return githubUnavailableBanner(failure, message).message
     case 'app-not-installed':
       return 'The port GitHub App is not installed on this repository.'

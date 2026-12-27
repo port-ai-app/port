@@ -124,15 +124,18 @@ function notReady(repoId: RepoId): RepositoryState {
   return { ok: false, repoId, displayName: 'o/a', reason: 'not-ready', problem: { kind: 'directory-missing' } }
 }
 
-function healthOf(repoId: RepoId, lastAttemptAt: string | null): RepositoryHealth {
-  const github = { ...initialHealth('github'), lastAttemptAt }
+function healthOf(repoId: RepoId, lastAttemptAt: string | null, consecutiveFailures = 0): RepositoryHealth {
+  const github = { ...initialHealth('github'), lastAttemptAt, consecutiveFailures }
   return { repoId, github, sessions: initialHealth('sessions'), worktrees: initialHealth('worktrees'), denials: initialHealth('denials') }
 }
 
 const ATTEMPTED = '2026-01-01T00:00:00Z'
 
 describe('boardGithubRead', () => {
-  const cases: readonly { name: string; repositories: readonly RepositoryState[]; health: readonly RepositoryHealth[]; expected: BoardGithubRead }[] = [
+  const cases: readonly { name: string; repositories: readonly RepositoryState[]; health: readonly RepositoryHealth[]; repo?: RepoId; expected: BoardGithubRead }[] = [
+    { name: 'first outage beside a loaded repo', repositories: [loaded(REPO_A), unavailable(REPO_B)], health: [healthOf(REPO_B, ATTEMPTED, 1)], expected: { kind: 'settled' } },
+    { name: 'first outage on the repo in view', repositories: [loaded(REPO_A), unavailable(REPO_B)], health: [healthOf(REPO_B, ATTEMPTED, 1)], repo: REPO_B, expected: { kind: 'pending' } },
+    { name: 'first outage beside a failed repo', repositories: [unavailable(REPO_A, 'forbidden'), unavailable(REPO_B)], health: [healthOf(REPO_A, ATTEMPTED, 1), healthOf(REPO_B, ATTEMPTED, 1)], expected: { kind: 'pending' } },
     { name: 'every ready repo ok', repositories: [loaded(REPO_A), loaded(REPO_B)], health: [], expected: { kind: 'settled' } },
     { name: 'unavailable, never attempted', repositories: [loaded(REPO_A), unavailable(REPO_B)], health: [healthOf(REPO_B, null)], expected: { kind: 'pending' } },
     { name: 'unavailable, no health entry', repositories: [unavailable(REPO_A)], health: [], expected: { kind: 'pending' } },
@@ -144,12 +147,14 @@ describe('boardGithubRead', () => {
       expected: { kind: 'failed', failure: 'unauthenticated', message: 'signed out' },
     },
     { name: 'one failed, one pending', repositories: [unavailable(REPO_A), unavailable(REPO_B)], health: [healthOf(REPO_A, ATTEMPTED), healthOf(REPO_B, null)], expected: { kind: 'pending' } },
+    { name: 'first outage', repositories: [unavailable(REPO_A)], health: [healthOf(REPO_A, ATTEMPTED, 1)], expected: { kind: 'pending' } },
+    { name: 'access lost on the first read', repositories: [unavailable(REPO_A, 'forbidden', 'no access')], health: [healthOf(REPO_A, ATTEMPTED, 1)], expected: { kind: 'failed', failure: 'forbidden', message: 'no access' } },
     { name: 'only not-ready repos', repositories: [notReady(REPO_A)], health: [], expected: { kind: 'settled' } },
     { name: 'no repos', repositories: [], health: [], expected: { kind: 'settled' } },
   ]
 
-  it.each(cases)('$name', ({ repositories, health, expected }) => {
-    expect(boardGithubRead(boardSnapshot(repositories, ATTEMPTED, { health }))).toEqual(expected)
+  it.each(cases)('$name', ({ repositories, health, repo, expected }) => {
+    expect(boardGithubRead(boardSnapshot(repositories, ATTEMPTED, { health }), repo ?? null)).toEqual(expected)
   })
 })
 

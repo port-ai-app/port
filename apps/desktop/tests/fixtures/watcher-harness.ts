@@ -7,6 +7,8 @@ import type { PipelineWatcher, TimerFactory, TimerHandle } from '@/types/state'
 import { createPipelineWatcher } from '@/main/pipeline/board/watcher'
 import { createInProcessEngine } from '@/main/worker/engine'
 import type { Repos } from '@/main/repos'
+import { withRepoTokens } from '@/main/pipeline/token-engine'
+import type { TokenProvider } from '@/types/token'
 import { watcherContext, type WatcherContextOptions } from '../support/context'
 import { createFakeClock, createFakePlatform } from '../support/fake-platform'
 import { queryOf } from './github-http'
@@ -23,6 +25,8 @@ export interface WatcherRigOptions extends Pick<WatcherContextOptions, 'platform
   /** Members replaced on the in-process engine the watcher reads through `ctx.live`. */
   readonly engine?: Partial<StateEngine>
   readonly refused?: () => ReadonlySet<number>
+  /** Wraps the engine so every GitHub read mints through this provider first. */
+  readonly tokens?: TokenProvider
 }
 
 /** A watcher over a test context whose engine is the real in-process one, on one shared fake clock and timer. */
@@ -32,7 +36,8 @@ export function watcherRig(options: WatcherRigOptions = {}) {
     engineCtx({ git: options.git ?? fakeGit({ worktreeList: 0 }), githubHttp: options.github ?? offlineGithub, githubConditional: options.conditional ?? scriptedConditional().transport, clock }),
     () => Promise.resolve({ ok: true, sessions: [] }),
   )
-  const engine: StateEngine = { ...inner, ...options.engine }
+  const tokened = options.tokens === undefined ? inner : withRepoTokens(inner, options.tokens)
+  const engine: StateEngine = { ...tokened, ...options.engine }
   const timer = makeFakeTimer()
   const ctx = watcherContext({
     platform: { ...options.platform, clock },

@@ -7,24 +7,36 @@ import type { DispatchOwner } from '@/types/dispatch'
 import type { PipelineFailureKind } from '@/types/github'
 import type { TickHeld } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
+import { isFirstOutage } from '@/utils/github-access'
 import type { Gate, Hold } from '@/utils/pipeline/ticket'
 
 export type BoardGithubRead = { readonly kind: 'pending' } | { readonly kind: 'settled' } | { readonly kind: 'failed'; readonly failure: PipelineFailureKind; readonly message: string }
 
-/** Folds every ready repository's first GitHub read into one value; a failed repo among loaded ones is the partial case and settles. */
-export function boardGithubRead(snapshot: BoardSnapshot): BoardGithubRead {
+/** A first outage stays pending only while there is nothing else to show. */
+export function boardGithubRead(snapshot: BoardSnapshot, repo: RepoId | null): BoardGithubRead {
   let ready = 0
   let first: { failure: PipelineFailureKind; message: string } | null = null
   let failed = 0
+  let loaded = 0
+  let retrying = 0
   for (const state of snapshot.state.repositories) {
     if (!state.ok && state.reason === 'not-ready') continue
     ready += 1
-    if (state.ok) continue
-    const attempted = snapshot.health.find((entry) => entry.repoId === state.repoId)?.github.lastAttemptAt ?? null
-    if (attempted === null) return { kind: 'pending' }
+    if (state.ok) {
+      loaded += 1
+      continue
+    }
+    const github = snapshot.health.find((entry) => entry.repoId === state.repoId)?.github
+    if (github === undefined || github.lastAttemptAt === null) return { kind: 'pending' }
+    if (isFirstOutage(state.kind, github)) {
+      if (state.repoId === repo) return { kind: 'pending' }
+      retrying += 1
+      continue
+    }
     failed += 1
     first ??= { failure: state.kind, message: state.message }
   }
+  if (retrying > 0 && loaded === 0) return { kind: 'pending' }
   if (ready > 0 && failed === ready && first !== null) return { kind: 'failed', ...first }
   return { kind: 'settled' }
 }

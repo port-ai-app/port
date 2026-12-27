@@ -27,6 +27,10 @@ export function createGithubBinding(provider: TokenProvider, identity?: Identity
         return { ok: false as const, kind: 'app-not-installed' as const, status: null, body: '', message: result.message, installUrl: result.installUrl }
       case 'service-unreachable':
         return { ok: false as const, kind: 'service-unreachable' as const, status: null, body: '', message: result.message }
+      case 'github-unreachable':
+        return { ok: false as const, kind: 'network' as const, status: null, body: '', message: result.message }
+      case 'storage-unavailable':
+        return { ok: false as const, kind: 'storage-unavailable' as const, status: null, body: '', message: result.message }
       case 'forbidden':
         return { ok: false as const, kind: 'forbidden' as const, status: null, body: '', message: result.message }
     }
@@ -57,7 +61,10 @@ export function createGithubBinding(provider: TokenProvider, identity?: Identity
         case 'app-not-installed':
           return { ok: false, kind: 'unauthenticated', stdout: '', stderr: tokenResult.message }
         case 'service-unreachable':
+        case 'github-unreachable':
           return { ok: false, kind: 'network', stdout: '', stderr: tokenResult.message }
+        case 'storage-unavailable':
+          return { ok: false, kind: 'unauthenticated', stdout: '', stderr: tokenResult.message }
         case 'forbidden':
           return { ok: false, kind: 'forbidden', stdout: '', stderr: tokenResult.message }
       }

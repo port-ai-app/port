@@ -32,7 +32,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     if (refusal !== null) return 'unavailable'
     const result = await secrets.read(SECRET_NAME)
     if (!result.ok) {
-      if (result.kind === 'plaintext-backend' || result.kind === 'unknown-backend' || result.kind === 'encryption-unavailable') return 'unavailable'
+      if (result.kind === 'plaintext-backend' || result.kind === 'unknown-backend' || result.kind === 'encryption-unavailable' || result.kind === 'store-unreadable') return 'unavailable'
       return null
     }
     if (result.value === null) return null

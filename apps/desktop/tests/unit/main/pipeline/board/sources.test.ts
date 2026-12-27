@@ -49,6 +49,14 @@ describe('refreshGithub — Decision 4', () => {
     expect(cache.github.get(REPO_1)?.ok).toBe(false)
   })
 
+  it.each([
+    ['issue', { ok: false, kind: 'network', message: 'offline' }],
+    ['pull-request', undefined],
+  ] as const)('names the %s half as the failed one', async (failedHalf, issues) => {
+    const outcome = await refreshGithub(boardCtx(() => Promise.resolve(failGh())), createSourceCache(), { ...GITHUB, issues })
+    expect(outcome).toMatchObject({ ok: false, failedHalf })
+  })
+
   it('fetchItemsByNumber is not called when the orphan set is empty', async () => {
     const cache = createSourceCache()
     let sawItemsByNumberCall = false

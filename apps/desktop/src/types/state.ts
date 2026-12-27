@@ -245,6 +245,8 @@ export interface RefreshOutcome {
   readonly closedPulls?: readonly ClosedPull[]
   /** GitHub-only — so a `rate-limited` failure can defer to `resetAt` rather than double the interval like any other failure. */
   readonly failureKind?: PipelineFailureKind | null
+  /** GitHub-only — which half of the board read failed; the issue half is Linear's on a Linear repository. */
+  readonly failedHalf?: 'issue' | 'pull-request'
 }
 
 /** `changed` is false for a 304 and for the first, cache-priming 200. */

@@ -18,14 +18,14 @@ export function afterSuccess(health: SourceHealth, kind: SourceKind, at: Date): 
   return { lastSuccessAt: iso, lastAttemptAt: iso, consecutiveFailures: 0, lastError: null, intervalMs: SOURCE_BASE_INTERVAL_MS[kind], deferredUntil: null }
 }
 
-/** Doubles the interval, capped at `BACKOFF_CEILING_MS`; never touches `lastSuccessAt`, since that is a data question, this a health one. */
+/** The first failure keeps the interval and each later one doubles it, capped at `BACKOFF_CEILING_MS`; never touches `lastSuccessAt`, since that is a data question, this a health one. */
 export function afterFailure(health: SourceHealth, kind: SourceKind, at: Date, message: string, deferUntil: string | null = null): SourceHealth {
   return {
     lastSuccessAt: health.lastSuccessAt,
     lastAttemptAt: at.toISOString(),
     consecutiveFailures: health.consecutiveFailures + 1,
     lastError: message,
-    intervalMs: Math.min(health.intervalMs * 2, BACKOFF_CEILING_MS),
+    intervalMs: health.consecutiveFailures === 0 ? health.intervalMs : Math.min(health.intervalMs * 2, BACKOFF_CEILING_MS),
     deferredUntil: deferUntil,
   }
 }

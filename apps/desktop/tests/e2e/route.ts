@@ -46,6 +46,8 @@ export const authOverrides: PlatformRoute['authOverrides'] = (real) => {
       status: () => Promise.resolve(sandboxAuth().signedIn ? { kind: 'signed-in', login: viewer } : { kind: 'signed-out' }),
       signOut: () => Promise.resolve(),
       identity: login,
+      tokenRejected: () => Promise.resolve({ ok: false as const, kind: 'signed-out' as const }),
+      discardSession: () => Promise.resolve(),
       userToken: () => Promise.resolve(sandboxAuth().signedIn ? { ok: true, token: 'e2e-user-token' } : { ok: false, kind: 'signed-out' }),
       tokenServiceReachable: () => Promise.resolve(sandboxAuth().serviceUp),
     },

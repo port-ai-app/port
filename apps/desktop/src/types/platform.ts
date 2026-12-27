@@ -70,6 +70,7 @@ export type GitHubHttpResult =
   | { readonly ok: false; readonly kind: GhClassification; readonly status: number | null; readonly body: string; readonly message: string }
   | { readonly ok: false; readonly kind: 'app-not-installed'; readonly status: number | null; readonly body: string; readonly message: string; readonly installUrl?: string }
   | { readonly ok: false; readonly kind: 'service-unreachable'; readonly status: number | null; readonly body: string; readonly message: string }
+  | { readonly ok: false; readonly kind: 'storage-unavailable'; readonly status: number | null; readonly body: string; readonly message: string }
 
 /** Injectable, so a test runs against a fake and needs no network or token. */
 export type GitHubTransport = (request: GitHubRequest) => Promise<GitHubHttpResult>
@@ -281,12 +282,16 @@ export interface TokenPair {
   readonly refreshTokenExpiresIn: number
 }
 
+export type TokenRefreshResult =
+  | { readonly ok: true; readonly value: TokenPair }
+  | { readonly ok: false; readonly kind: 'sign-in-expired' | 'service-unreachable' | 'github-unreachable'; readonly message: string }
+
 /** All GitHub auth HTTP calls, isolated so the rest of main never imports fetch. */
 export interface GithubAuthClient {
   requestDeviceCode(): Promise<GithubAuthResult<DeviceCodeDetails>>
   pollDeviceToken(deviceCode: string): Promise<GithubAuthResult<DeviceTokenPayload>>
   fetchUser(userToken: string): Promise<GithubAuthResult<GithubUserInfo>>
-  refresh(refreshToken: string): Promise<GithubAuthResult<TokenPair>>
+  refresh(refreshToken: string): Promise<TokenRefreshResult>
   mintInstallationToken(userToken: string, owner: string, name: string): Promise<InstallationTokenRead>
   /** GET to the token service root with a short timeout; `true` on any HTTP reply, `false` on network error or timeout. */
   probeTokenService(): Promise<boolean>

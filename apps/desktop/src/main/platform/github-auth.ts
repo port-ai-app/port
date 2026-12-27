@@ -1,14 +1,16 @@
 // The only fetch caller in the app for GitHub auth endpoints; all other GitHub I/O goes through the existing transport members on Platform.
 import { GITHUB_CLIENT_ID, TOKEN_SERVICE_URL } from '@/utils/github-app'
-import { tokenReply, tokenRequestBody } from '@/main/platform/token-wire'
-import type { DeviceCodeDetails, DeviceTokenPayload, GithubAuthClient, GithubAuthResult, GithubUserInfo, TokenPair } from '@/types/platform'
+import { refreshReply, tokenReply, tokenRequestBody } from '@/main/platform/token-wire'
+import type { DeviceCodeDetails, DeviceTokenPayload, GithubAuthClient, GithubAuthResult, GithubUserInfo, TokenRefreshResult } from '@/types/platform'
 import type { InstallationTokenRead } from '@/types/token'
 
 const GITHUB_DEVICE_CODE_URL = 'https://github.com/login/device/code'
 const GITHUB_ACCESS_TOKEN_URL = 'https://github.com/login/oauth/access_token'
+const GITHUB_API_URL = 'https://api.github.com/'
 const GITHUB_API_USER_URL = 'https://api.github.com/user'
 const TIMEOUT_MS = 15_000
-const NO_TOKEN_SERVICE = 'This build has no token service address.'
+const PROBE_TIMEOUT_MS = 5_000
+const NOT_SET_UP = 'This build is not set up for GitHub sign-in.'
 
 async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = TIMEOUT_MS): Promise<Response> {
   const controller = new AbortController()
@@ -20,12 +22,36 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = TIME
   }
 }
 
+function missingSetting(name: string): void {
+  console.error(`[github-auth] missing setting: ${name}`)
+}
+
+async function replies(url: string): Promise<boolean> {
+  try {
+    await fetchWithTimeout(url, { method: 'GET' }, PROBE_TIMEOUT_MS)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** The token service never answered: asks GitHub once to tell an outage of the service from having no way out. */
+async function unreached(): Promise<{ readonly ok: false; readonly kind: 'service-unreachable' | 'github-unreachable'; readonly message: string }> {
+  return (await replies(GITHUB_API_URL))
+    ? { ok: false, kind: 'service-unreachable', message: "port's token service is unreachable." }
+    : { ok: false, kind: 'github-unreachable', message: "Couldn't reach GitHub." }
+}
+
 async function requestDeviceCode(): Promise<GithubAuthResult<DeviceCodeDetails>> {
   if (GITHUB_CLIENT_ID === null) {
-    return { ok: false, message: 'No GitHub App client ID configured.' }
+    missingSetting('PORT_GITHUB_CLIENT_ID')
+    return { ok: false, message: NOT_SET_UP }
   }
   // A sign-in without the service could never mint a token.
-  if (TOKEN_SERVICE_URL === null) return { ok: false, message: NO_TOKEN_SERVICE }
+  if (TOKEN_SERVICE_URL === null) {
+    missingSetting('PORT_TOKEN_SERVICE_URL')
+    return { ok: false, message: NOT_SET_UP }
+  }
   try {
     const response = await fetchWithTimeout(GITHUB_DEVICE_CODE_URL, {
       method: 'POST',
@@ -54,7 +80,8 @@ async function requestDeviceCode(): Promise<GithubAuthResult<DeviceCodeDetails>>
 
 async function pollDeviceToken(deviceCode: string): Promise<GithubAuthResult<DeviceTokenPayload>> {
   if (GITHUB_CLIENT_ID === null) {
-    return { ok: false, message: 'No GitHub App client ID configured.' }
+    missingSetting('PORT_GITHUB_CLIENT_ID')
+    return { ok: false, message: NOT_SET_UP }
   }
   try {
     const response = await fetchWithTimeout(GITHUB_ACCESS_TOKEN_URL, {
@@ -87,40 +114,29 @@ async function fetchUser(userToken: string): Promise<GithubAuthResult<GithubUser
   }
 }
 
-async function refresh(refreshToken: string): Promise<GithubAuthResult<TokenPair>> {
-  if (TOKEN_SERVICE_URL === null) return { ok: false, message: NO_TOKEN_SERVICE }
+async function refresh(refreshToken: string): Promise<TokenRefreshResult> {
+  if (TOKEN_SERVICE_URL === null) {
+    missingSetting('PORT_TOKEN_SERVICE_URL')
+    return { ok: false, kind: 'service-unreachable', message: NOT_SET_UP }
+  }
   try {
     const response = await fetchWithTimeout(`${TOKEN_SERVICE_URL}/refresh`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh_token: refreshToken }),
     })
-    if (!response.ok) return { ok: false, message: `Refresh failed: ${response.status}` }
-    const data = (await response.json()) as Record<string, unknown>
-    if (
-      typeof data['access_token'] !== 'string' ||
-      typeof data['refresh_token'] !== 'string' ||
-      typeof data['expires_in'] !== 'number' ||
-      typeof data['refresh_token_expires_in'] !== 'number'
-    ) {
-      return { ok: false, message: 'Unexpected refresh response shape.' }
-    }
-    return {
-      ok: true,
-      value: {
-        userToken: data['access_token'],
-        refreshToken: data['refresh_token'],
-        userTokenExpiresIn: data['expires_in'],
-        refreshTokenExpiresIn: data['refresh_token_expires_in'],
-      },
-    }
-  } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : 'Network error refreshing token.' }
+    const body: unknown = await response.json().catch(() => undefined)
+    return refreshReply(response.status, body)
+  } catch {
+    return unreached()
   }
 }
 
 async function mintInstallationToken(userToken: string, owner: string, name: string): Promise<InstallationTokenRead> {
-  if (TOKEN_SERVICE_URL === null) return { ok: false, kind: 'service-unreachable', message: NO_TOKEN_SERVICE }
+  if (TOKEN_SERVICE_URL === null) {
+    missingSetting('PORT_TOKEN_SERVICE_URL')
+    return { ok: false, kind: 'service-unreachable', message: NOT_SET_UP }
+  }
   try {
     const response = await fetchWithTimeout(`${TOKEN_SERVICE_URL}/token`, {
       method: 'POST',
@@ -129,21 +145,13 @@ async function mintInstallationToken(userToken: string, owner: string, name: str
     })
     const body: unknown = await response.json().catch(() => undefined)
     return tokenReply(response.status, body, `${owner}/${name}`)
-  } catch (error) {
-    return { ok: false, kind: 'service-unreachable', message: error instanceof Error ? error.message : 'Network error minting installation token.' }
+  } catch {
+    return unreached()
   }
 }
 
-const PROBE_TIMEOUT_MS = 5_000
-
 async function probeTokenService(): Promise<boolean> {
-  if (TOKEN_SERVICE_URL === null) return false
-  try {
-    await fetchWithTimeout(`${TOKEN_SERVICE_URL}/`, { method: 'GET' }, PROBE_TIMEOUT_MS)
-    return true
-  } catch {
-    return false
-  }
+  return TOKEN_SERVICE_URL === null ? false : replies(`${TOKEN_SERVICE_URL}/`)
 }
 
 export const githubAuth: GithubAuthClient = { requestDeviceCode, pollDeviceToken, fetchUser, refresh, mintInstallationToken, probeTokenService }

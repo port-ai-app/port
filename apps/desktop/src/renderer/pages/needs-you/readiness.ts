@@ -6,6 +6,7 @@ import { needsYouGithubFailedCopy, needsYouPartialCopy } from '@/renderer/pages/
 import type { BoardSnapshot } from '@/types/board'
 import type { ReposListResponse } from '@/types/ipc'
 import type { RepoId } from '@/utils/repos'
+import { isFirstOutage } from '@/utils/github-access'
 
 export type RepoGithubRead = { readonly kind: 'pending' } | { readonly kind: 'settled' } | { readonly kind: 'failed'; readonly reason: string }
 
@@ -17,8 +18,8 @@ export function repoGithubRead(snapshot: BoardSnapshot, repoId: RepoId): RepoGit
   const repo = snapshot.state.repositories.find((entry) => entry.repoId === repoId)
   if (repo === undefined) return PENDING_READ
   if (repo.ok || repo.reason === 'not-ready') return SETTLED_READ
-  const attempted = snapshot.health.find((entry) => entry.repoId === repoId)?.github.lastAttemptAt ?? null
-  if (attempted === null) return PENDING_READ
+  const github = snapshot.health.find((entry) => entry.repoId === repoId)?.github
+  if (github === undefined || github.lastAttemptAt === null || isFirstOutage(repo.kind, github)) return PENDING_READ
   return { kind: 'failed', reason: needsYouGithubFailedCopy(repo.displayName, repo.kind, repo.message) }
 }
 
