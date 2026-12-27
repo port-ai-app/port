@@ -21,10 +21,17 @@ function problemEntry(root: string, problem: RepoProblem, diagnostics: readonly 
   return compatibility === undefined ? entry : { ...entry, compatibility }
 }
 
+type GitRootResult = { readonly ok: true; readonly root: string } | { readonly ok: false; readonly kind: 'not-a-repository' | 'git-failed'; readonly message: string }
+
 /** Also used by `addRepository`, so a subdirectory and its root register as one entry. */
-export async function resolveGitRoot(ctx: Pick<Platform, 'git'>, cwd: string): Promise<{ readonly ok: true; readonly root: string } | { readonly ok: false }> {
+export async function resolveGitRoot(ctx: Pick<Platform, 'git'>, cwd: string): Promise<GitRootResult> {
   const result = await ctx.git(['rev-parse', '--show-toplevel'], cwd)
-  if (!result.ok) return { ok: false }
+  if (!result.ok) {
+    const message = 'stderr' in result && result.stderr.trim() !== '' ? result.stderr.trim() : result.kind
+    // Git also exits 128 for a folder another user owns, which does have a repository.
+    const noRepository = result.kind === 'nonzero' && result.code === 128 && !result.stderr.includes('safe.directory')
+    return { ok: false, kind: noRepository ? 'not-a-repository' : 'git-failed', message }
+  }
   const trimmed = result.stdout.replace(/\r?\n$/, '')
   return { ok: true, root: pathOps.toNative(trimmed) }
 }

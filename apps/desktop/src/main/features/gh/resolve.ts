@@ -1,20 +1,20 @@
 // `'gh:status'`'s composition — the footer's status dot. This file never
 // throws for a gh failure itself; every outcome is a value.
-import type { GhStackExtension, GhStatus } from '@/types/gh'
+import type { GhStackExtension, GhStatus, GitStatus } from '@/types/gh'
 import type { AppContext } from '@/main/app/context'
 import type { CommandResult } from '@/types/platform'
 
 // Every failure `ctx.run` can return once 'not-found' and 'nonzero' are handled separately below.
-function messageFor(result: Exclude<CommandResult, { ok: true } | { ok: false; kind: 'not-found' | 'nonzero' }>): string {
+function messageFor(command: 'gh' | 'git', result: Exclude<CommandResult, { ok: true } | { ok: false; kind: 'not-found' | 'nonzero' }>): string {
   switch (result.kind) {
     case 'cwd-missing':
       return `working directory not found: ${result.cwd}`
     case 'signalled':
-      return `gh was terminated by signal ${result.signal}`
+      return `${command} was terminated by signal ${result.signal}`
     case 'timeout':
-      return `gh timed out after ${String(result.timeoutMs)}ms`
+      return `${command} timed out after ${String(result.timeoutMs)}ms`
     case 'output-too-large':
-      return 'gh produced more output than this app will buffer'
+      return `${command} produced more output than this app will buffer`
     case 'spawn-failed':
       return result.message
   }
@@ -33,7 +33,16 @@ export async function readGhStatus(ctx: Pick<AppContext, 'run' | 'clock'>): Prom
   if (result.ok) return { kind: 'present', checkedAt, version: parseGhVersion(result.stdout) }
   if (result.kind === 'not-found') return { kind: 'missing', checkedAt }
   if (result.kind === 'nonzero') return { kind: 'unknown', message: result.stderr.trim() || 'gh --version failed', checkedAt }
-  return { kind: 'unknown', message: messageFor(result), checkedAt }
+  return { kind: 'unknown', message: messageFor('gh', result), checkedAt }
+}
+
+export async function readGitStatus(ctx: Pick<AppContext, 'run' | 'clock'>): Promise<GitStatus> {
+  const checkedAt = ctx.clock.now().toISOString()
+  const result = await ctx.run('git', ['--version'], { timeoutMs: 8_000 })
+  if (result.ok) return { kind: 'present', checkedAt, version: /^git version (\S+)/m.exec(result.stdout)?.[1] ?? null }
+  if (result.kind === 'not-found') return { kind: 'missing', checkedAt }
+  if (result.kind === 'nonzero') return { kind: 'unknown', message: result.stderr.trim() || 'git --version failed', checkedAt }
+  return { kind: 'unknown', message: messageFor('git', result), checkedAt }
 }
 
 const STACK_EXTENSION_REPO = 'github/gh-stack'
@@ -49,5 +58,5 @@ export async function readGhStackExtension(ctx: Pick<AppContext, 'run' | 'clock'
   if (result.ok) return { kind: parseGhExtensions(result.stdout) ? 'installed' : 'missing', checkedAt }
   if (result.kind === 'not-found') return { kind: 'gh-missing', checkedAt }
   if (result.kind === 'nonzero') return { kind: 'unknown', message: result.stderr.trim() || 'gh extension list failed', checkedAt }
-  return { kind: 'unknown', message: messageFor(result), checkedAt }
+  return { kind: 'unknown', message: messageFor('gh', result), checkedAt }
 }
