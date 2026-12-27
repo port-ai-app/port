@@ -1,5 +1,6 @@
 import { createSign } from 'node:crypto'
 import { getConfig } from '@/lib/config.ts'
+import { refusal } from '@/lib/log.ts'
 import { PERMISSIONS } from '@/lib/permissions.ts'
 
 function base64url(buf: Buffer | string): string {
@@ -28,7 +29,7 @@ export async function resolveInstallation(
     headers: { Authorization: `Bearer ${jwt}`, Accept: 'application/vnd.github+json' },
   })
   if (res.status === 404) return null
-  if (!res.ok) throw new Error(`installation lookup failed: ${res.status}`)
+  if (!res.ok) throw new Error(`installation lookup failed: ${await refusal(res)}`)
   const data = (await res.json()) as { id: number }
   return { id: data.id }
 }
@@ -38,7 +39,7 @@ export async function installUrl(): Promise<string> {
   const res = await fetch('https://api.github.com/app', {
     headers: { Authorization: `Bearer ${jwt}`, Accept: 'application/vnd.github+json' },
   })
-  if (!res.ok) throw new Error(`app metadata fetch failed: ${res.status}`)
+  if (!res.ok) throw new Error(`app metadata fetch failed: ${await refusal(res)}`)
   const data = (await res.json()) as { slug: string }
   return `https://github.com/apps/${data.slug}/installations/new`
 }
@@ -60,7 +61,7 @@ export async function mintToken(
       body: JSON.stringify({ repositories: [repo], permissions: PERMISSIONS }),
     },
   )
-  if (!res.ok) throw new Error(`token mint failed: ${res.status}`)
+  if (!res.ok) throw new Error(`token mint failed: ${await refusal(res)}`)
   const data = (await res.json()) as { token: string; expires_at: string }
   return { token: data.token, expires_at: data.expires_at }
 }

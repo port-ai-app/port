@@ -5,6 +5,7 @@ import { resolveInstallation, installUrl, mintToken } from '@/lib/github-app.ts'
 import { decideAccess } from '@/lib/access.ts'
 import { checkTokenLimit } from '@/lib/rate-limit.ts'
 import { emit } from '@/lib/audit.ts'
+import { logFailure } from '@/lib/log.ts'
 import { json, err } from '@/lib/http.ts'
 import { PERMISSIONS } from '@/lib/permissions.ts'
 
@@ -39,6 +40,7 @@ export async function POST(request: Request): Promise<Response> {
   } catch (e) {
     const status = (e as { status?: number }).status
     if (status === 401) return err(401, 'invalid user token')
+    logFailure('user lookup', e)
     return err(502, 'upstream error')
   }
 
@@ -58,7 +60,8 @@ export async function POST(request: Request): Promise<Response> {
   let installation
   try {
     installation = await resolveInstallation(owner, name)
-  } catch {
+  } catch (e) {
+    logFailure('installation lookup', e)
     return err(502, 'upstream error')
   }
 
@@ -66,7 +69,8 @@ export async function POST(request: Request): Promise<Response> {
     let url: string
     try {
       url = await installUrl()
-    } catch {
+    } catch (e) {
+      logFailure('install link', e)
       url = ''
     }
     await emit({
@@ -84,7 +88,8 @@ export async function POST(request: Request): Promise<Response> {
   let repos
   try {
     repos = await installationRepos(userToken, installation.id)
-  } catch {
+  } catch (e) {
+    logFailure('repository list', e)
     return err(502, 'upstream error')
   }
 
@@ -106,7 +111,8 @@ export async function POST(request: Request): Promise<Response> {
   let minted
   try {
     minted = await mintToken(installation.id, name)
-  } catch {
+  } catch (e) {
+    logFailure('token mint', e)
     return err(500, 'token mint failed')
   }
 

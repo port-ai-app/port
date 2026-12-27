@@ -2,6 +2,7 @@ export const runtime = 'nodejs'
 
 import { getConfig } from '@/lib/config.ts'
 import { checkRefreshLimit } from '@/lib/rate-limit.ts'
+import { logFailure } from '@/lib/log.ts'
 import { json, err } from '@/lib/http.ts'
 
 export async function POST(request: Request): Promise<Response> {
@@ -19,7 +20,8 @@ export async function POST(request: Request): Promise<Response> {
   let cfg
   try {
     cfg = getConfig()
-  } catch {
+  } catch (e) {
+    logFailure('config', e)
     return err(500, 'service misconfigured')
   }
 
@@ -41,10 +43,14 @@ export async function POST(request: Request): Promise<Response> {
     return err(502, 'upstream error')
   }
 
-  if (!res.ok) return err(502, 'upstream error')
+  if (!res.ok) {
+    logFailure('refresh', new Error(`GitHub answered ${res.status}`))
+    return err(502, 'upstream error')
+  }
 
   const data = (await res.json()) as Record<string, unknown>
   if (typeof data['error'] === 'string') {
+    logFailure('refresh', new Error(data['error']))
     const status = data['error'] === 'bad_refresh_token' ? 401 : 400
     return err(status, 'refresh failed')
   }
