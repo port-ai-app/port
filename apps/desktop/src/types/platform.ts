@@ -329,6 +329,8 @@ export interface WhichOptions {
   /** Injectable existence/executable probe — real filesystem access by
    *  default, a stub in tests so no binary needs to actually be installed. */
   readonly probe?: (candidate: string) => Promise<boolean>
+  /** Injectable read of a Windows launcher file; `null` when it can't be read. */
+  readonly readLauncher?: (path: string) => Promise<string | null>
 }
 
 export interface WhichEnv {

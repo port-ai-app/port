@@ -1,4 +1,4 @@
-import { access as fsAccess, constants } from 'node:fs/promises'
+import { access as fsAccess, constants, readFile } from 'node:fs/promises'
 import { posix as posixImpl, win32 as win32Impl } from 'node:path'
 import type { WhichResult, WhichOptions, WhichEnv } from '@/types/platform'
 
@@ -76,6 +76,22 @@ async function defaultProbe(candidate: string): Promise<boolean> {
   }
 }
 
+async function defaultReadLauncher(path: string): Promise<string | null> {
+  try {
+    return await readFile(path, 'utf8')
+  } catch {
+    return null
+  }
+}
+
+/** The `<command>.exe` an npm or pnpm launcher runs, relative to the launcher's folder, or `null`. An older launcher that runs `node.exe` with a script has none. */
+function launcherTarget(text: string, command: string): string | null {
+  for (const [, target = ''] of text.matchAll(/"%~?dp0%?\\([^"%]+\.exe)"/gi)) {
+    if (win32Impl.basename(target).toLowerCase() === `${command}.exe`) return target
+  }
+  return null
+}
+
 // `createWhich()` gives tests a fresh cache; the default export is the one process-lifetime instance.
 export function createWhich(): { which: (options: WhichOptions) => Promise<WhichResult> } {
   const cache = new Map<string, string>()
@@ -87,14 +103,26 @@ export function createWhich(): { which: (options: WhichOptions) => Promise<Which
     if (cached !== undefined) return { ok: true, path: cached }
 
     const probe = options.probe ?? defaultProbe
+    const readLauncher = options.readLauncher ?? defaultReadLauncher
     const searched: string[] = []
+
+    // Commands are spawned without a shell, which can't run a Windows `.cmd` or `.bat` file.
+    async function runnable(candidate: string): Promise<string | null> {
+      if (platform !== 'win32' || !/\.(cmd|bat)$/i.test(candidate)) return candidate
+      const target = launcherTarget((await readLauncher(candidate)) ?? '', options.command)
+      if (target === null) return null
+      const path = win32Impl.join(win32Impl.dirname(candidate), target)
+      return (await probe(path)) ? path : null
+    }
+    let launcher: string | null = null
 
     const override = options.env[overrideEnvName(options.command)]
     if (override !== undefined && override !== '') {
       searched.push(override)
       if (await probe(override)) {
-        cache.set(cacheKey, override)
-        return { ok: true, path: override }
+        const path = (await runnable(override)) ?? override
+        cache.set(cacheKey, path)
+        return { ok: true, path }
       }
     }
 
@@ -109,12 +137,18 @@ export function createWhich(): { which: (options: WhichOptions) => Promise<Which
         const candidate = impl.join(dir, name)
         searched.push(candidate)
         if (await probe(candidate)) {
-          cache.set(cacheKey, candidate)
-          return { ok: true, path: candidate }
+          const path = await runnable(candidate)
+          if (path !== null) {
+            cache.set(cacheKey, path)
+            return { ok: true, path }
+          }
+          launcher ??= candidate
         }
       }
     }
 
+    // Reported rather than hidden, so the caller can say it was found but doesn't run.
+    if (launcher !== null) return { ok: true, path: launcher }
     return { ok: false, kind: 'not-found', command: options.command, searched }
   }
 
