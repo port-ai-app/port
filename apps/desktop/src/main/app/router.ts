@@ -116,6 +116,7 @@ import { authSignOut } from '@/main/features/auth/actions/sign-out'
 import { authAppInstall } from '@/main/features/auth/actions/app-install'
 import { authTokenService } from '@/main/features/auth/actions/token-service'
 import { imageFetchAction } from '@/main/features/image/actions/fetch'
+import { issuesList } from '@/main/features/issues/actions/list'
 
 export { events } from '@/main/app/events'
 export type { EventMap, EventName } from '@/main/app/events'
@@ -238,6 +239,7 @@ export const actions = [
   authAppInstall,
   authTokenService,
   imageFetchAction,
+  issuesList,
 ] as const
 
 export type AnyAction = (typeof actions)[number]

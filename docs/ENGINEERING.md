@@ -150,6 +150,7 @@ Each rule is an ESLint rule in `apps/desktop/eslint.config.mjs`.
 - **JsonStore.** `createJsonStore({ file, version, schema, migrate })` is the only JSON persistence: one file per store, a zod schema, a pure `migrate`, atomic writes through `ctx.fs`. Each store states what a missing, malformed or newer file loads as, and which way that fails (§4).
 - **Transition.** A pure `(ticket, event) → ticket | refusal` table keyed on status × event. The commit refuses a stale `rev`; a transition applies only once persisted. Imports only `utils/` and its feature's types.
 - **Domain table.** One `utils/stages.ts` defines stage, phase, column and needs-you kind for both processes. Nothing else re-derives them. Imports only zod and `types/`.
+- **Issue.** An app-wide or repo-wide problem is one `ISSUES` entry in `utils/issues/` plus one `ctx.issues.set`, and the code reporting it never picks its screen or colour.
 - **Page.** `page.tsx` (composition), `model.ts` (pure, no React or data hooks), `copy.ts` (every string), `components/` (local). Built on `<Page>`, which owns loading, error and empty states. Data comes only through the typed action hooks.
 - **Operator action.** Every write button uses `useActionMutation(name, { confirm, toast, invalidates })`, confirms with `<ConfirmDialog>`, and shows a typed `{ ok: false }` reply as data. Only a rejected invoke is an error.
 - **Zod** is the only schema library. Types come from `z.infer`, never declared twice. The config JSON Schema is generated from zod.

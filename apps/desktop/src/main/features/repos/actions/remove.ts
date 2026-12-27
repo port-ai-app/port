@@ -9,7 +9,10 @@ export const reposRemove = defineAction({
   input: z.object({ id: repoId }),
   run: async (ctx, input) => {
     const result = await ctx.repos.remove(input.id)
-    if (result.ok) forgetRepoState(ctx, 'repos.remove', input.id)
+    if (result.ok) {
+      forgetRepoState(ctx, 'repos.remove', input.id)
+      ctx.issues.forgetRepo(input.id)
+    }
     return result
   },
 })
