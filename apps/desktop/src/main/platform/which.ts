@@ -51,6 +51,11 @@ function delimiterFor(platform: WhichPlatform): string {
   return platform === 'win32' ? ';' : ':'
 }
 
+/** A package manager puts these first on `PATH` for a script such as `pnpm dev`; they hold a project's own tools, never the operator's install. */
+function isProjectBin(dir: string): boolean {
+  return /[\\/]node_modules[\\/]\.bin[\\/]?$/.test(dir)
+}
+
 function overrideEnvName(command: string): string {
   return `PORT_${command.toUpperCase()}_PATH`
 }
@@ -95,7 +100,7 @@ export function createWhich(): { which: (options: WhichOptions) => Promise<Which
 
     const names = candidateNames(options.command, platform, options.env)
     const impl = pathImplFor(platform)
-    const pathDirs = (options.env.PATH ?? '').split(delimiterFor(platform)).filter((dir) => dir !== '')
+    const pathDirs = (options.env.PATH ?? '').split(delimiterFor(platform)).filter((dir) => dir !== '' && !isProjectBin(dir))
     const commandFallbacks = COMMAND_FALLBACK_DIRS[options.command]?.(options.env, platform) ?? []
     const dirs = [...pathDirs, ...FALLBACK_DIRS[platform], ...commandFallbacks]
 
