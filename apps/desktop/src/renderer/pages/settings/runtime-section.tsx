@@ -10,6 +10,7 @@ import { StatusPill } from '@/renderer/components/status-pill'
 import { useIpcQuery } from '@/renderer/data/query'
 import { formatAgoSince } from '@/renderer/lib/time'
 import { runtimeDiagnosisModel } from '@/renderer/lib/runtime-model'
+import { TEST_SIGN_IN } from '@/renderer/lib/setup-copy'
 import {
   cardCheckError,
   checkedAgoLine,
@@ -72,7 +73,15 @@ export function RuntimeSection({ setup }: RuntimeSectionProps) {
         return (
           <>
             {!ready ? (
-              <ErrorBanner message={CLAUDE_NOT_READY_BANNER} action={{ label: RECHECK_LABEL, onClick: () => void preflightQuery.refetch() }} className="mb-2" />
+              <ErrorBanner
+                message={CLAUDE_NOT_READY_BANNER}
+                action={
+                  model.bannerAction === 'test'
+                    ? { label: setup.pending.probe ? TESTING_LABEL : TEST_SIGN_IN, onClick: () => void setup.testSignIn(), disabled: setup.pending.probe }
+                    : { label: RECHECK_LABEL, onClick: () => void preflightQuery.refetch() }
+                }
+                className="mb-2"
+              />
             ) : null}
             {ready && olderModels.length > 0 ? (
               <OlderModelBanner older={olderModels} action={{ label: RECHECK_LABEL, onClick: () => void preflightQuery.refetch() }} className="mb-2" />

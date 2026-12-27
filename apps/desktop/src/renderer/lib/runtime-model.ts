@@ -25,6 +25,8 @@ interface RuntimeDiagnosisModel {
   readonly detail: string | null
   readonly notes: readonly string[]
   readonly action: RuntimeActionView | null
+  /** What the not-ready banner offers: a remembered sign-in failure survives every preflight, so only a test turn clears it. */
+  readonly bannerAction: 'test' | 'recheck'
   /** The probe's own invoke-rejected case — a distinct field, not folded
    *  into `notes`, since the UX spec renders it as its own `ErrorBanner`
    *  rather than a muted note line. */
@@ -115,6 +117,7 @@ export function runtimeDiagnosisModel(
     detail,
     notes,
     action,
+    bannerAction: signIn.kind === 'failed' && signIn.diagnosis === diagnosis ? 'test' : 'recheck',
     probeErrorMessage: probeError ? RUNTIME_PROBE_ERROR : null,
   }
 }
