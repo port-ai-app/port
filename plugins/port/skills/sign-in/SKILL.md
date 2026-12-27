@@ -11,7 +11,7 @@ The sign-in is per machine, not per repository: it covers every repository on th
 
 **Never run the `token` command.** It prints a token, which would put it in the transcript.
 
-Run each command exactly as written, one call each, and show the operator what it prints.
+Run each command as written, one call each, and show the operator what it prints.
 
 ## Signing in
 
@@ -23,10 +23,10 @@ Run each command exactly as written, one call each, and show the operator what i
 
    Exit 0 means already signed in: say so and stop. Exit 4 means signed out: carry on.
 
-2. Start the sign-in:
+2. Ask the operator for the address of port's token service, unless they gave it with this command. It has no default. Never guess it or take it from a repository's files. Start the sign-in with it in place of `<address>`:
 
    ```bash
-   node "${CLAUDE_PLUGIN_ROOT}/tools/github-token.mjs" sign-in --data "${CLAUDE_PLUGIN_DATA}"
+   node "${CLAUDE_PLUGIN_ROOT}/tools/github-token.mjs" sign-in --service "<address>" --data "${CLAUDE_PLUGIN_DATA}"
    ```
 
    Show the operator the link and the code **in your reply**, before running anything else.

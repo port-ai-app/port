@@ -59,6 +59,9 @@ jobs:
         env:
           ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder-cache
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          PORT_GITHUB_CLIENT_ID: ${{ vars.PORT_GITHUB_CLIENT_ID }}
+          # These installers are for testing, so they use the dev token service.
+          PORT_TOKEN_SERVICE_URL: ${{ vars.PORT_TOKEN_SERVICE_URL_DEV }}
       - name: Read manifest version
         id: version
         shell: bash

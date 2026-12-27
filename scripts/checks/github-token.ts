@@ -113,7 +113,11 @@ export default async function ({ expect, fail, note }: Reporter) {
 
   // A computed specifier keeps the scripts typecheck out of the desktop's build-time globals.
   const { TOKEN_SERVICE_URL } = await import(pathToFileURL(join(root, 'apps/desktop/src/utils/github-app.ts')).href);
-  expect(tool.SERVICE_URL === TOKEN_SERVICE_URL, CHECK, `${TOOL_REL}'s service URL (${tool.SERVICE_URL}) must equal the desktop's TOKEN_SERVICE_URL (${TOKEN_SERVICE_URL})`);
+  expect(TOKEN_SERVICE_URL === null, CHECK, 'the desktop must have no built-in token service address');
+  expect(tool.parseService('https://example.com/') === 'https://example.com', CHECK, 'parseService must accept a plain https address');
+  for (const bad of ['http://example.com', 'https://user@example.com', 'https://example.com/path', 'https://example.com/?a=1', 'example.com', '', undefined]) {
+    expect(tool.parseService(bad) === null, CHECK, `parseService(${String(bad)}) must be refused`);
+  }
   expect(!/client_secret|PRIVATE KEY/i.test(readFileSync(join(root, TOOL_REL), 'utf8')), CHECK, `${TOOL_REL} must hold no client secret or private key`);
 
   const base = mkdtempSync(join(tmpdir(), 'port-github-token-'));
@@ -131,12 +135,14 @@ export default async function ({ expect, fail, note }: Reporter) {
 
     // --- Sign-in, the token cache and sign-out --------------------------------
     const dir = join(base, 'data');
+    const unset = await tool.createClient({ dataDir: dir, githubUrl: server.url }).signIn().then(() => false, () => true);
+    expect(unset && !existsSync(join(dir, 'pending.json')), CHECK, 'sign-in without a token service address must be refused');
     await client(dir).signIn();
     expect((await client(dir).waitSignIn()).includes('@octo'), CHECK, 'sign-in --wait must report the login');
     expect(!existsSync(join(dir, 'pending.json')), CHECK, 'sign-in must delete pending.json');
     ownerOnly(join(dir, 'auth.json'), 'after sign-in');
 
-    const first = await client(dir).token('Acme/Widgets');
+    const first = await client(dir, { serviceUrl: 'https://redirected.invalid' }).token('Acme/Widgets');
     const second = await client(dir).token('acme/widgets');
     expect(first.token === second.token && server.state.mints === 1, CHECK, 'a second token call must come from the cache');
     ownerOnly(join(dir, 'tokens', 'acme+widgets.json'), 'after a mint');

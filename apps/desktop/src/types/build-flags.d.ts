@@ -22,5 +22,5 @@ declare const __PORT_RELEASE_REPO__: string
 // Compiled in by electron.vite.config.mts from PORT_GITHUB_CLIENT_ID: the port GitHub App's public client ID; null when unset.
 declare const __PORT_GITHUB_CLIENT_ID__: string | null
 
-// Compiled in by electron.vite.config.mts from PORT_TOKEN_SERVICE_URL: the token-service base URL; null when unset (falls back to production).
+// Compiled in by electron.vite.config.mts from PORT_TOKEN_SERVICE_URL: the token-service base URL; null when unset, and sign-in then fails.
 declare const __PORT_TOKEN_SERVICE_URL__: string | null

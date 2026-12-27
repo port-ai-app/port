@@ -70,9 +70,10 @@ Both limits are best-effort in-memory per function instance and reset on cold st
 | `GITHUB_CLIENT_ID` | OAuth client ID |
 | `GITHUB_CLIENT_SECRET` | OAuth client secret |
 | `POSTHOG_AUDIT_KEY` | Project API key for the Port Token Service PostHog project |
-| `POSTHOG_HOST` | PostHog ingestion host (e.g. `https://app.posthog.com`) |
+| `POSTHOG_HOST` | PostHog ingestion host, `https://us.i.posthog.com` for a US project |
 
 4. Deploy. The service has no build-time dependency on the secrets — `next build` needs none of them.
+5. Add a domain for `main` (Production) and one for `dev` (Preview). Set the variables for Production, and for Preview limited to the `dev` branch, so other pull request previews never get the secrets. The dev domain must be reachable without a Vercel login. Never commit either address: builds read them from the `PORT_TOKEN_SERVICE_URL` settings in `docs/RELEASING.md`.
 
 **Plan for public use:** start on Vercel Hobby (non-commercial), upgrade to Pro before making the service public.
 

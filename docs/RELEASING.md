@@ -15,10 +15,12 @@ How this repository writes and publishes a release.
 
 ## Repository variables
 
-The `desktop-release` build fails when one of these repository variables is empty. Both are public values, not secrets.
+The `desktop-release` build fails when one of the first three is empty. All are public values, not secrets.
 
 - `POSTHOG_PROJECT_TOKEN`: the telemetry project token.
 - `PORT_GITHUB_CLIENT_ID`: the client ID of the port GitHub App, which sign-in needs.
+- `PORT_TOKEN_SERVICE_URL`: the address of the token service release builds use. It has no default. Never commit it.
+- `PORT_TOKEN_SERVICE_URL_DEV` (optional): the same for the release pull request's test installers, which can't sign in without it.
 
 ## Before publishing
 

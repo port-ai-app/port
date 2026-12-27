@@ -51,6 +51,15 @@ jobs:
             echo "::error::repository variable PORT_GITHUB_CLIENT_ID is empty, so this release could not sign in to GitHub"
             exit 1
           fi
+      - name: Check the token service address is set
+        shell: bash
+        env:
+          PORT_TOKEN_SERVICE_URL: ${{ vars.PORT_TOKEN_SERVICE_URL }}
+        run: |
+          if [ -z "$PORT_TOKEN_SERVICE_URL" ]; then
+            echo "::error::repository variable PORT_TOKEN_SERVICE_URL is empty, so this release could not get GitHub tokens"
+            exit 1
+          fi
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -85,6 +94,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
           PORT_POSTHOG_KEY: ${{ vars.POSTHOG_PROJECT_TOKEN }}
           PORT_GITHUB_CLIENT_ID: ${{ vars.PORT_GITHUB_CLIENT_ID }}
+          PORT_TOKEN_SERVICE_URL: ${{ vars.PORT_TOKEN_SERVICE_URL }}
       - name: Upload installers to the release
         shell: bash
         env:

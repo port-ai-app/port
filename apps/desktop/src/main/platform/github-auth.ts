@@ -8,6 +8,7 @@ const GITHUB_DEVICE_CODE_URL = 'https://github.com/login/device/code'
 const GITHUB_ACCESS_TOKEN_URL = 'https://github.com/login/oauth/access_token'
 const GITHUB_API_USER_URL = 'https://api.github.com/user'
 const TIMEOUT_MS = 15_000
+const NO_TOKEN_SERVICE = 'This build has no token service address.'
 
 async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = TIMEOUT_MS): Promise<Response> {
   const controller = new AbortController()
@@ -23,6 +24,8 @@ async function requestDeviceCode(): Promise<GithubAuthResult<DeviceCodeDetails>>
   if (GITHUB_CLIENT_ID === null) {
     return { ok: false, message: 'No GitHub App client ID configured.' }
   }
+  // A sign-in without the service could never mint a token.
+  if (TOKEN_SERVICE_URL === null) return { ok: false, message: NO_TOKEN_SERVICE }
   try {
     const response = await fetchWithTimeout(GITHUB_DEVICE_CODE_URL, {
       method: 'POST',
@@ -85,6 +88,7 @@ async function fetchUser(userToken: string): Promise<GithubAuthResult<GithubUser
 }
 
 async function refresh(refreshToken: string): Promise<GithubAuthResult<TokenPair>> {
+  if (TOKEN_SERVICE_URL === null) return { ok: false, message: NO_TOKEN_SERVICE }
   try {
     const response = await fetchWithTimeout(`${TOKEN_SERVICE_URL}/refresh`, {
       method: 'POST',
@@ -116,6 +120,7 @@ async function refresh(refreshToken: string): Promise<GithubAuthResult<TokenPair
 }
 
 async function mintInstallationToken(userToken: string, owner: string, name: string): Promise<InstallationTokenRead> {
+  if (TOKEN_SERVICE_URL === null) return { ok: false, kind: 'service-unreachable', message: NO_TOKEN_SERVICE }
   try {
     const response = await fetchWithTimeout(`${TOKEN_SERVICE_URL}/token`, {
       method: 'POST',
@@ -132,6 +137,7 @@ async function mintInstallationToken(userToken: string, owner: string, name: str
 const PROBE_TIMEOUT_MS = 5_000
 
 async function probeTokenService(): Promise<boolean> {
+  if (TOKEN_SERVICE_URL === null) return false
   try {
     await fetchWithTimeout(`${TOKEN_SERVICE_URL}/`, { method: 'GET' }, PROBE_TIMEOUT_MS)
     return true
