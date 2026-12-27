@@ -18,7 +18,7 @@ const pair = (n: number) => ({ access_token: `access-${n}`, expires_in: 28_800, 
 
 /** A stand-in for GitHub and the token service whose refresh tokens work once. */
 async function fakeServer(refreshDelayMs: number) {
-  const state = { generation: 1, refreshes: 0, mints: 0, rejected: '' };
+  const state = { generation: 1, refreshes: 0, mints: 0, rejected: '', lookups: 0, deviceCodes: 0, fileStatus: 200, fileBody: '' };
   const server = createServer(async (req, res) => {
     let raw = '';
     for await (const chunk of req) raw += chunk;
@@ -27,7 +27,19 @@ async function fakeServer(refreshDelayMs: number) {
       res.writeHead(status, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(value));
     };
-    if (req.url === '/login/device/code') return reply(200, { device_code: 'device', user_code: 'ABCD-1234', verification_uri: 'https://github.com/login/device', interval: 1, expires_in: 900 });
+    if (req.url === '/port-ai-app/port/releases/latest/download/token-service.json') {
+      state.lookups++;
+      res.writeHead(302, { Location: '/release-asset' });
+      return res.end();
+    }
+    if (req.url === '/release-asset') {
+      res.writeHead(state.fileStatus, { 'Content-Type': 'application/octet-stream' });
+      return res.end(state.fileBody);
+    }
+    if (req.url === '/login/device/code') {
+      state.deviceCodes++;
+      return reply(200, { device_code: 'device', user_code: 'ABCD-1234', verification_uri: 'https://github.com/login/device', interval: 1, expires_in: 900 });
+    }
     if (req.url === '/login/oauth/access_token') return reply(200, pair(state.generation));
     if (req.url === '/user') return reply(200, { id: 7, login: 'octo' });
     if (req.url === '/refresh') {
@@ -93,6 +105,13 @@ export default async function ({ expect, fail, note }: Reporter) {
     same('token other 403', tool.tokenReply(403, { error: 'insufficient_access' }), { kind: 'no-access' });
     for (const status of [0, 400, 429, 500, 502]) same(`token ${status}`, tool.tokenReply(status, null), { kind: 'unavailable' });
 
+    same('service file ok', tool.serviceFileReply(200, { url: 'https://example.com' }), { kind: 'ok', serviceUrl: 'https://example.com' });
+    same('service file 404', tool.serviceFileReply(404, null), { kind: 'missing' });
+    for (const body of [null, {}, { url: 'http://example.com' }, { url: 'https://example.com/path' }, { url: ['https://example.com'] }]) {
+      same(`service file ${JSON.stringify(body)}`, tool.serviceFileReply(200, body), { kind: 'missing' });
+    }
+    for (const status of [0, 429, 500]) same(`service file ${status}`, tool.serviceFileReply(status, null), { kind: 'unreachable' });
+
     for (const bad of [undefined, '', '${CLAUDE_PLUGIN_DATA}', 'relative/dir']) {
       let refused = false;
       try {
@@ -135,8 +154,18 @@ export default async function ({ expect, fail, note }: Reporter) {
 
     // --- Sign-in, the token cache and sign-out --------------------------------
     const dir = join(base, 'data');
-    const unset = await tool.createClient({ dataDir: dir, githubUrl: server.url }).signIn().then(() => false, () => true);
-    expect(unset && !existsSync(join(dir, 'pending.json')), CHECK, 'sign-in without a token service address must be refused');
+    const unconfigured = () => tool.createClient({ dataDir: dir, githubUrl: server.url, apiUrl: server.url, sleep: async () => {} });
+    const refused: [number, string][] = [[404, ''], [200, '{"url":"http://example.com"}'], [200, 'not json'], [500, '']];
+    for (const [status, body] of refused) {
+      Object.assign(server.state, { fileStatus: status, fileBody: body });
+      const code = await unconfigured().signIn().then(() => 0, (e: { code: number }) => e.code);
+      expect(code === tool.EXIT.noService && server.state.deviceCodes === 0 && !existsSync(join(dir, 'pending.json')), CHECK, `sign-in must be refused without a device code when the service file is ${status} '${body}', got exit ${code}`);
+    }
+    Object.assign(server.state, { fileStatus: 200, fileBody: '{"url":"https://service.example"}' });
+    await unconfigured().signIn();
+    const stored = existsSync(join(dir, 'pending.json')) ? JSON.parse(readFileSync(join(dir, 'pending.json'), 'utf8')).serviceUrl : null;
+    expect(stored === 'https://service.example', CHECK, `pending.json must hold the looked-up address, got ${String(stored)}`);
+    const lookups = server.state.lookups;
     await client(dir).signIn();
     expect((await client(dir).waitSignIn()).includes('@octo'), CHECK, 'sign-in --wait must report the login');
     expect(!existsSync(join(dir, 'pending.json')), CHECK, 'sign-in must delete pending.json');
@@ -150,6 +179,7 @@ export default async function ({ expect, fail, note }: Reporter) {
     server.state.rejected = readAuth(dir).accessToken;
     await client(dir).token('acme/other');
     expect(server.state.refreshes === 1 && server.state.mints === 2, CHECK, 'a 401 from /token must refresh once and retry');
+    expect(server.state.lookups === lookups, CHECK, 'a given address and an existing session must never look the address up');
 
     // --- Two processes refresh at once ----------------------------------------
     expireUserToken(dir);

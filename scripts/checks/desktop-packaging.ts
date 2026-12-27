@@ -7,6 +7,15 @@ import { onTriggers } from './release.ts';
 
 const OSES = ['ubuntu-latest', 'macos-latest', 'windows-latest'];
 
+/** One job's lines from a workflow, up to the next line indented two spaces or less. */
+function jobBlock(text: string, job: string): string {
+  const lines = text.split(/\r?\n/);
+  const start = lines.indexOf(`  ${job}:`);
+  if (start < 0) return '';
+  const length = lines.slice(start + 1).findIndex((line) => /^ {0,2}\S/.test(line));
+  return lines.slice(start, length < 0 ? undefined : start + 1 + length).join('\n');
+}
+
 // The installer build's own safety decisions: no SDK binary or fixture in a bundle, the audit always runs, and only the release workflow can write contents.
 export default async function ({ expect }: Reporter) {
   const appDir = join(root, 'apps/desktop');
@@ -121,6 +130,13 @@ export default async function ({ expect }: Reporter) {
     for (const needle of ['gh release upload', '--clobber', 'contents: write', 'apps/desktop/dist/latest*.yml', '.blockmap', 'vars.POSTHOG_PROJECT_TOKEN', 'PORT_GITHUB_CLIENT_ID: ${{ vars.PORT_GITHUB_CLIENT_ID }}', 'PORT_TOKEN_SERVICE_URL: ${{ vars.PORT_TOKEN_SERVICE_URL }}']) {
       expect(text.includes(needle), 'desktop-packaging', `.github/workflows/desktop-release.yml must include '${needle}'`);
     }
+    const sample = 'jobs:\n  one:\n    needs: x\n\n    steps: []\n  two:\n    matrix: y\n';
+    expect(jobBlock(sample, 'one') === '  one:\n    needs: x\n\n    steps: []' && jobBlock(sample, 'two').includes('matrix: y') && jobBlock(sample, 'three') === '', 'desktop-packaging', 'jobBlock must cut exactly the named job');
+    const publish = jobBlock(text, 'publish-token-service');
+    for (const needle of ['parseService', 'vars.PORT_TOKEN_SERVICE_URL', 'gh release upload', 'token-service.json']) {
+      expect(publish.includes(needle), 'desktop-packaging', `the publish-token-service job must include '${needle}'`);
+    }
+    expect(!publish.includes('needs:') && !publish.includes('matrix:'), 'desktop-packaging', 'the publish-token-service job must not wait for the installer builds (no needs: or matrix:)');
     expect(!text.includes('secrets.POSTHOG'), 'desktop-packaging', '.github/workflows/desktop-release.yml must read the telemetry token from vars.POSTHOG_PROJECT_TOKEN, not a secret');
     for (const file of readdirSync(join(root, '.github/workflows')).filter((f) => f.endsWith('.yml') && f !== 'desktop-release.yml')) {
       expect(!read(`.github/workflows/${file}`).includes('contents: write'), 'desktop-packaging', `.github/workflows/${file} must not grant contents: write — only desktop-release.yml may`);

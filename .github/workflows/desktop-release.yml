@@ -20,6 +20,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  publish-token-service:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+      - name: Write the token service file
+        shell: bash
+        env:
+          PORT_TOKEN_SERVICE_URL: ${{ vars.PORT_TOKEN_SERVICE_URL }}
+        run: |
+          node --input-type=module -e "
+            import { writeFileSync } from 'node:fs';
+            import { parseService } from './plugins/port/tools/github-token.mjs';
+            const url = parseService(process.env.PORT_TOKEN_SERVICE_URL);
+            if (url === null) {
+              console.log('::error::repository variable PORT_TOKEN_SERVICE_URL is empty or not a plain https address, so /port:sign-in could not find the token service');
+              process.exit(1);
+            }
+            writeFileSync('token-service.json', JSON.stringify({ url }) + '\n');
+          "
+      - name: Attach it to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$TAG" token-service.json --clobber --repo "$GITHUB_REPOSITORY"
+
   upload-release-installers:
     strategy:
       fail-fast: false
