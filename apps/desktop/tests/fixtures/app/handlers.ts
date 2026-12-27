@@ -76,6 +76,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     }),
     'runtime.modelReadings': () =>
       scenario === 'older-model' ? { sonnet: { requested: 'sonnet', reported: 'claude-sonnet-4-6', cliVersion: '2.1.3', startedAt: now.toISOString() } } : {},
+    'issues.list': () => [],
     'worktrees.count': () => ({ count: 3, unreadable: [] }),
 
     'history.scan': () => {

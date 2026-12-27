@@ -39,6 +39,8 @@ import { withRepoTokens } from '@/main/pipeline/token-engine'
 import themeCss from '@/renderer/styles/theme.css?raw'
 import { electronCipher } from '@/main/platform/safe-storage'
 import { createRepos, type Repos } from '@/main/repos'
+import { createIssueStore } from '@/main/app/issues'
+import type { IssueStore } from '@/types/issues'
 import { createPipelineWatcher } from '@/main/pipeline/board/watcher'
 import { sessionEnvFor } from '@/main/app/session-env'
 import { pushSessionBranch } from '@/main/app/session-push'
@@ -97,6 +99,8 @@ export type AppContext = Platform & {
   /** The one broadcast to every renderer window. */
   readonly emit: <E extends EventName>(event: E, payload: EventMap[E]) => void
   readonly repos: Repos
+  /** Every app-wide and repo-wide error and warning showing now. */
+  readonly issues: IssueStore
   readonly tracker: Tracker
   readonly linearSetup: LinearSetupGate
   readonly telemetry: Telemetry
@@ -174,7 +178,8 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
   }
   const platform = createPlatform(host, binding, clock)
   const operatorLogin = createViewerReader(identity)
-  const repos = createRepos(platform)
+  const issues = createIssueStore({ emit })
+  const repos = createRepos(platform, issues)
   const linearSetup = createLinearSetupGate(platform)
   // Built first: both stores report from the one place each transition commits.
   const telemetry = createTelemetry({
@@ -222,6 +227,7 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
     artifactsScript: bundledArtifactsScript(bundleInput),
     emit,
     repos,
+    issues,
     tracker,
     linearSetup,
     telemetry,

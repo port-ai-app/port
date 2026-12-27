@@ -10,7 +10,8 @@ import type { EndedStage } from '@/types/tick'
 import type { ItemRef } from '@/types/tracker'
 import { refKey } from '@/utils/pipeline/item-ref'
 import type { StagePlanFile } from '@/utils/pipeline/ticket'
-import { holdOf } from '@/utils/repo-hold'
+import type { IssueId } from '@/utils/issues/table'
+import type { HoldCause } from '@/utils/repo-hold'
 import type { RepoId } from '@/utils/repos'
 import { isReadyEntry } from '@/main/repos'
 import { readOwnership, takeOwnership } from '@/main/repos/ownership'
@@ -29,6 +30,8 @@ import { activeOrIdle, boundRecords, emptyRepoState, endedStagesOf, liveStageSes
 import type { RepoDispatcherState } from '@/main/dispatch/records'
 
 const RECENT_LIMIT = 20
+
+const HOLD_CAUSES: Partial<Record<IssueId, HoldCause>> = { 'config-upgrade-required': 'upgrade-required', 'port-too-old': 'update-port' }
 
 export function createDispatcher(ctx: DispatchContext): Dispatcher {
   const runs = ctx.stores.runs
@@ -175,9 +178,10 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
         return
       }
 
-      const cause = holdOf(entry)
-      if (cause !== null) {
-        report(entry.id, owner, { kind: 'held', cause }, runState)
+      const gate = ctx.issues.startGate(entry.id)
+      if (gate.kind !== 'open') {
+        const cause = gate.kind === 'blocked' ? gate.issues.map((issue) => HOLD_CAUSES[issue.id]).find((held) => held !== undefined) : undefined
+        report(entry.id, owner, cause === undefined ? activeOrIdle(records) : { kind: 'held', cause }, runState)
         return
       }
 

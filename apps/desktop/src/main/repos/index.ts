@@ -8,6 +8,8 @@ import { inspectRepository, resolveGitRoot } from '@/main/repos/inspect'
 import { readRegistry, writeRegistry } from '@/main/repos/registry-store'
 import { MIGRATIONS } from '@/main/repos/config/migrations'
 import { codeConfigVersion } from '@/main/repos/config/version'
+import { reportConfigVersions } from '@/main/repos/config-issues'
+import type { IssueStore } from '@/types/issues'
 
 export const REPOSITORY_LIST_TTL_MS = 5_000
 
@@ -44,7 +46,7 @@ export interface Repos {
   readonly resolve: (repoId: RepoId) => Promise<RepoResolution>
 }
 
-export function createRepos(ctx: ReposContext): Repos {
+export function createRepos(ctx: ReposContext, issues: Pick<IssueStore, 'set' | 'clear' | 'reset'>): Repos {
   const registryDir = ctx.paths.userData
   const now = (): number => ctx.clock.now().getTime()
   const cache: ListCache = { generation: 0, inFlight: null, settled: null }
@@ -61,6 +63,7 @@ export function createRepos(ctx: ReposContext): Repos {
 
   /** Invalidates the cache, then seeds it with a list the caller just inspected, so the refetch after an add or remove costs no git. */
   function replaceCache(readAt: number, repositories: readonly RepositoryEntry[]): void {
+    reportConfigVersions(issues, repositories)
     cache.generation++
     cache.inFlight = null
     cache.settled = { readAt, result: { ok: true, repositories } }
@@ -78,7 +81,11 @@ export function createRepos(ctx: ReposContext): Repos {
     const read: Promise<ReposListResponse> = readAndInspect().then(
       (result) => {
         if (cache.inFlight === read) cache.inFlight = null
-        if (result.ok && cache.generation === generation) cache.settled = { readAt, result }
+        // An overtaken read reports nothing, so a removed repository can't come back.
+        if (result.ok && cache.generation === generation) {
+          cache.settled = { readAt, result }
+          reportConfigVersions(issues, result.repositories)
+        }
         return result
       },
       (error: unknown) => {
@@ -91,6 +98,7 @@ export function createRepos(ctx: ReposContext): Repos {
   }
 
   async function add(): Promise<ReposAddResponse> {
+    const generation = cache.generation
     const registry = await readRegistry(ctx, registryDir)
     if (!registry.ok) return { ok: false, kind: registry.kind, message: registry.message }
 
@@ -105,6 +113,8 @@ export function createRepos(ctx: ReposContext): Repos {
     if (existingIndex !== -1) {
       const repositories = await inspectAll(registry.repositories)
       const existing = repositories[existingIndex]
+      // The dialog isn't modal, so a removal can overtake this read too.
+      if (cache.generation === generation) reportConfigVersions(issues, repositories)
       return {
         ok: true,
         outcome: 'already-registered',

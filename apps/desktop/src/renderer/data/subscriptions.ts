@@ -133,6 +133,14 @@ function connectModelReadingsCache(client: QueryClient, subscriptions: Subscript
   })
 }
 
+function connectIssuesCache(client: QueryClient, subscriptions: Subscriptions): () => void {
+  const key = ipcQueryOptions('issues.list').queryKey
+  return subscriptions.subscribe('issues.update', (issues) => {
+    void client.cancelQueries({ queryKey: key })
+    client.setQueryData(key, issues)
+  })
+}
+
 export function connectQueryCache(client: QueryClient, subscriptions: Subscriptions = sharedSubscriptions()): () => void {
   const key = ipcQueryOptions('board.snapshot').queryKey
   const detachBoard = subscriptions.subscribe('board.update', (snapshot) => {
@@ -144,7 +152,9 @@ export function connectQueryCache(client: QueryClient, subscriptions: Subscripti
   const detachSessions = connectSessionListCache(client, subscriptions)
   const detachModelReadings = connectModelReadingsCache(client, subscriptions)
   const detachTranscripts = connectTranscriptCache(client, subscriptions, invoke)
+  const detachIssues = connectIssuesCache(client, subscriptions)
   return () => {
+    detachIssues()
     detachModelReadings()
     detachBoard()
     detachSessions()

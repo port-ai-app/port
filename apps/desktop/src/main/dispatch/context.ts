@@ -6,6 +6,7 @@ import type { Repos } from '@/main/repos'
 import type { DenialLedgerStore } from '@/types/denial-ledger'
 import type { Dispatcher, RunStateStore } from '@/types/dispatch'
 import type { HostedStore } from '@/types/hosting'
+import type { IssueStore } from '@/types/issues'
 import type { LinearSetupGate } from '@/types/linear'
 import type { RunStore, StageLauncherHandle } from '@/types/stage'
 import type { PipelineWatcher } from '@/types/state'
@@ -24,6 +25,7 @@ export type DispatchContext = StateWriteContext &
   GitHubReadContext &
   Pick<Platform, 'paths' | 'git' | 'clock' | 'fs'> & {
     readonly repos: Pick<Repos, 'list'>
+    readonly issues: Pick<IssueStore, 'startGate'>
     readonly linearSetup: Pick<LinearSetupGate, 'verdict'>
     readonly telemetry: Pick<Telemetry, 'track'>
     readonly stores: { readonly runs: RunStore; readonly runStates: RunStateStore }

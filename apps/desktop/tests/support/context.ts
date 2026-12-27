@@ -24,6 +24,9 @@ import type { Platform } from '@/main/platform'
 import type { LinearSetupGate } from '@/types/linear'
 import { pathOps } from '@/main/platform/paths'
 import { isReadyEntry, readyOf, type Repos } from '@/main/repos'
+import { createIssueStore } from '@/main/app/issues'
+import { reportConfigVersions } from '@/main/repos/config-issues'
+import type { IssueStore } from '@/types/issues'
 import type { BoardSnapshot } from '@/types/board'
 import type { RunState, StageLaunchRequest, StageLaunchResult } from '@/types/dispatch'
 import type { HostedStore } from '@/types/hosting'
@@ -93,10 +96,13 @@ export function fakeEngine(given: Partial<StateEngine>): StateEngine {
   return unscriptedGroup('live.engine', given)
 }
 
-function memoryRepos(seed: readonly RepositoryEntry[], platform: Platform): Repos {
+function memoryRepos(seed: readonly RepositoryEntry[], platform: Platform, issues: IssueStore): Repos {
   let entries = [...seed]
   const repos: Repos = {
-    list: () => Promise.resolve({ ok: true as const, repositories: entries }),
+    list: () => {
+      reportConfigVersions(issues, entries)
+      return Promise.resolve({ ok: true as const, repositories: entries })
+    },
     resolve: (repoId) => Promise.resolve(readyOf({ ok: true, repositories: entries }, repoId)),
     remove: (id) => {
       const remaining = entries.filter((entry) => entry.id !== id)
@@ -118,7 +124,8 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
   const platform: FakePlatform = { ...fake, ...options.platform, clock: (options.platform?.clock as FakePlatform['clock'] | undefined) ?? fake.clock }
   const emitted: TestContext['emitted'] = []
 
-  const repos: Repos = { ...memoryRepos(options.repositories ?? [], platform), ...options.repos }
+  const issues = createIssueStore({ emit: (event, payload) => emitted.push({ event, payload }) })
+  const repos: Repos = { ...memoryRepos(options.repositories ?? [], platform, issues), ...options.repos }
 
   const path = (file: string): string => `${platform.paths.userData}/${file}`
   if (options.tickets !== undefined) {
@@ -158,6 +165,7 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
     emitted,
     ready: state.ready,
     repos,
+    issues,
     tracker: options.tracker ?? createGithubTracker({ ...platform, operatorLogin }),
     linearSetup: options.linearSetup ?? createLinearSetupGate(platform),
     telemetry,

@@ -4,6 +4,7 @@ import { ipcQueryOptions } from '@/renderer/data/query'
 import { connectQueryCache } from '@/renderer/data/subscriptions'
 import type { BoardSnapshot } from '@/types/board'
 import type { Subscriptions } from '@/types/data'
+import type { Issue } from '@/utils/issues/table'
 import type { RepoId } from '@/utils/repos'
 import type { ModelReadings } from '@/utils/runtime/models'
 
@@ -54,6 +55,25 @@ describe('connectQueryCache model readings', () => {
 
     expect(client.getQueryData(ipcQueryOptions('runtime.modelReadings').queryKey)).toEqual(readings)
     expect(client.getQueryState(preflight)?.isInvalidated).toBe(rechecked)
+  })
+})
+
+describe('connectQueryCache issues', () => {
+  it('writes the event into the cache', () => {
+    let push: (next: readonly Issue[]) => void = () => {}
+    const subscriptions: Subscriptions = {
+      subscribe(event, listener) {
+        if (event === 'issues.update') push = listener as unknown as (next: readonly Issue[]) => void
+        return () => {}
+      },
+    }
+    const client = new QueryClient()
+    connectQueryCache(client, subscriptions)
+    const issues: readonly Issue[] = [{ id: 'port-too-old', repoId: REPO, key: null, values: { repoVersion: '1.8', appVersion: '1.6' } }]
+
+    push(issues)
+
+    expect(client.getQueryData(ipcQueryOptions('issues.list').queryKey)).toEqual(issues)
   })
 })
 
