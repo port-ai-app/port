@@ -47,6 +47,13 @@ function boardFor(now: Date, scenario: FixtureScenario): BoardSnapshot {
   return fixtureBoardSnapshot(now, scenario)
 }
 
+function fixtureSignInFor(now: Date, scenario: FixtureScenario): Pick<ActionOutput<'runtime.preflight'>, 'diagnosis' | 'signIn'> {
+  if (scenario === 'nothing-set-up') return { diagnosis: 'cli-missing', signIn: { kind: 'untested' } }
+  if (scenario === 'claude-untested') return { diagnosis: 'unverified', signIn: { kind: 'untested' } }
+  if (scenario === 'claude-signed-out') return { diagnosis: 'unauthenticated', signIn: { kind: 'failed', at: now.toISOString(), diagnosis: 'unauthenticated', detail: null } }
+  return { diagnosis: 'verified', signIn: { kind: 'verified', at: now.toISOString(), repo: 'acme/widgets', elapsedMs: 420 } }
+}
+
 function transcriptSourceFor(sessionId: string, agentId: string | null, now: Date): TranscriptSource {
   return { sessionId, agentId, path: '', sizeBytes: 0, modifiedAt: now.toISOString(), recordCount: 0, malformedLines: 0 }
 }
@@ -71,9 +78,8 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
       version: scenario === 'nothing-set-up' ? null : { raw: '2.1.3', belowMinimum: false },
       credentials: { present: scenario !== 'nothing-set-up', expiresAt: null, hasRefreshToken: scenario !== 'nothing-set-up' },
       apiKeyInEnvironment: false,
-      diagnosis: scenario === 'nothing-set-up' ? 'cli-missing' : 'verified',
       detail: null,
-      signIn: scenario === 'nothing-set-up' ? { kind: 'untested' } : { kind: 'verified', at: now.toISOString(), repo: 'acme/widgets', elapsedMs: 420 },
+      ...fixtureSignInFor(now, scenario),
     }),
     'git.status': () => ({ kind: 'present', checkedAt: now.toISOString(), version: '2.47.0' }),
     'repos.access': () => ({ checkedAt: now.toISOString(), path: '/home/operator/widgets', trust: 'trusted', access: { kind: 'has-access', repo: 'acme/widgets' } }),
@@ -123,7 +129,8 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'runtime.probe': (request) => ({ checkedAt: now.toISOString(), repo: request.repoId === null ? null : 'acme/widgets', elapsedMs: 420, apiKeyInEnvironment: false, diagnosis: 'verified', detail: null }),
 
     // --- Writes, never a side effect ---------------------------------------
-    'repos.add': () => ({ ok: true, outcome: 'cancelled' }),
+    'repos.add': () =>
+      scenario === 'claude-untested' ? { ok: false, kind: 'no-git-repository', message: 'This folder has no Git repository. Choose another folder.' } : { ok: true, outcome: 'cancelled' },
     'repos.remove': () => ({ ok: true, repositories: fixtureRepositoriesFor(scenario) }),
     'repos.openConfig': () => ({ ok: true, path: '.claude/port.config.json' }),
     'repos.adopt': () => ({ kind: 'refused', reason: 'Not available in fixture mode.' }),
