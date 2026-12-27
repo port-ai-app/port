@@ -287,7 +287,6 @@ export const REMOVE_HELPER = 'port stops its pipeline for this repository. Nothi
 
 // --- Entry banners and bar ---------------------------------------------
 
-export const UPDATE_PORT = 'Update port'
 export const ADD_KEY = 'Add key'
 export const ADOPT_REPOSITORY = 'Adopt repository'
 export const OPEN_CONFIG_FILE = 'Open config file'
@@ -297,10 +296,6 @@ export const UPDATE_CONFIG_NO_VERSION = "This config doesn't say which port vers
 export const UPDATE_CONFIG_NEWER_PORT = 'This config needs a newer port. Update port first.'
 export const UPDATE_CONFIG_PLAN_LOADING = 'Checking what the upgrade would change…'
 export const UPDATE_CONFIG_PLAN_UNREADABLE = "Couldn't work out what the upgrade would change."
-
-export function updatePortNotice(name: string): string {
-  return `${name}'s config needs a newer port. Update port to run it.`
-}
 
 export function updateConfigOpenPr(pr: number): string {
   return `PR #${String(pr)} already makes this upgrade.`

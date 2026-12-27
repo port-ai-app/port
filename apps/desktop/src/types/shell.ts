@@ -1,7 +1,6 @@
 import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import type { RepoId } from '@/utils/repos'
 import type { DispatchOwner } from '@/types/dispatch'
-import type { HoldCause } from '@/utils/repo-hold'
 import type { PhaseTone, PillStatus } from '@/types/components'
 
 export interface KeyboardDeps {
@@ -15,6 +14,8 @@ export interface KeyboardDeps {
   readonly startRename: () => void
   readonly checkForUpdates: () => void
   readonly currentListNavigator: () => { next(): void; prev(): void; open(): void; close?(): void } | undefined
+  /** True while an app-wide error covers the window, so no shortcut or menu command may act behind it. */
+  readonly blocked: () => boolean
 }
 
 export interface PipelineSessionRow {
@@ -53,8 +54,8 @@ export interface ReadyPipelineRow {
   readonly pill: RepoPill
   /** This repository's own cockpit ownership — `'none'` before the first read. */
   readonly owner: DispatchOwner
-  /** Why dispatch is held for this repository's config version, or `null`. */
-  readonly held: HoldCause | null
+  /** A repository-wide error is showing, so its screens are replaced by the error page. */
+  readonly hasError: boolean
   /** A Linear repository with no API key, so it can't run. Never true before the key status has loaded. */
   readonly needsKey: boolean
   /** The GitHub App is not installed on this repository. */

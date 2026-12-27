@@ -1,5 +1,5 @@
 // DESIGN §4 ErrorBanner — a lucide icon, a message that names the fix, and
-// an optional action. Renders inside the affected region (never a dialog) —
+// an optional action. Renders inside the affected region —
 // a read failure is a region-local fact, not an app-wide interruption.
 // The attention tone carries a warning that does not stop anything.
 import { CircleAlert, TriangleAlert } from 'lucide-react'
@@ -16,11 +16,13 @@ interface ErrorBannerAction {
 interface ErrorBannerProps {
   readonly message: ReactNode
   readonly action?: ErrorBannerAction
+  /** Buttons that bring their own behaviour, in place of `action`. */
+  readonly actions?: ReactNode
   readonly tone?: 'danger' | 'attention'
   readonly className?: string
 }
 
-export function ErrorBanner({ message, action, tone = 'danger', className }: ErrorBannerProps) {
+export function ErrorBanner({ message, action, actions, tone = 'danger', className }: ErrorBannerProps) {
   const attention = tone === 'attention'
   const Icon = attention ? TriangleAlert : CircleAlert
   return (
@@ -32,6 +34,7 @@ export function ErrorBanner({ message, action, tone = 'danger', className }: Err
           {action.label}
         </Button>
       ) : null}
+      {actions}
     </div>
   )
 }

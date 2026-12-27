@@ -79,14 +79,16 @@ export const SCENARIO_LANDING: Readonly<Record<NonDefaultScenario, string | null
   'signed-out': '#/setup',
   'no-access': null,
   'older-model': null,
+  'not-responding': null,
   'claude-untested': '#/setup',
   'claude-signed-out': '#/setup',
 }
 
 export const VARIANT_TARGETS: readonly VariantTarget[] = [
   { name: 'needs-you-empty', scenario: 'empty', target: { hash: '#/needs-you', container: '#app', ready: '[data-slot="needs-you-empty"]' } },
-  { name: 'board-older-model', scenario: 'older-model', target: { hash: '#/board', container: '#app', ready: '[data-slot="older-model-banner"]' } },
-  { name: 'connections-older-model', scenario: 'older-model', target: { hash: '#/settings?section=connections', container: '#app', ready: '[data-slot="settings-section"] [data-slot="older-model-banner"]' } },
+  { name: 'board-older-model', scenario: 'older-model', target: { hash: '#/board', container: '#app', ready: '[data-slot="issue-warnings"]' } },
+  { name: 'connections-older-model', scenario: 'older-model', target: { hash: '#/settings?section=connections', container: '#app', ready: '[data-slot="issue-warnings"]' } },
+  { name: 'board-not-responding', scenario: 'not-responding', target: { hash: '#/board', container: '#app', ready: '[data-slot="app-error-dialog"]' } },
   { name: 'setup-claude-untested', scenario: 'claude-untested', target: { hash: '#/setup', container: '#app', ready: 'text=Not tested' } },
   {
     name: 'status-claude-untested',
@@ -155,8 +157,8 @@ export const VARIANT_TARGETS: readonly VariantTarget[] = [
     variant: { name: 'confirm', click: 'button:has-text("Adopt…")', ready: '[data-slot="alert-dialog-content"]' },
   },
   { name: 'repositories-needs-key', scenario: 'failing', target: { hash: '#/settings?section=repositories&repo=fixture-acme-widgets', container: '#app', ready: '[data-slot="repo-entry"]' } },
-  { name: 'board-held', scenario: 'attention', target: { hash: '#/board?repo=fixture-acme-sprockets', container: '#app', ready: '[data-slot="held-gate-card"]' } },
-  { name: 'needs-you-repo-held', scenario: 'attention', target: { hash: '#/needs-you?repo=fixture-acme-sprockets', container: '#app', ready: '[data-slot="held-gate-card"]' } },
+  { name: 'board-repo-error', scenario: 'attention', target: { hash: '#/board?repo=fixture-acme-sprockets', container: '#app', ready: '[data-slot="repo-error-page"]' } },
+  { name: 'needs-you-repo-error', scenario: 'attention', target: { hash: '#/needs-you?repo=fixture-acme-sprockets', container: '#app', ready: '[data-slot="repo-error-page"]' } },
   { name: 'repositories-upgrade', scenario: 'attention', target: { hash: '#/settings?section=repositories&repo=fixture-acme-sprockets', container: '#app', ready: '[data-slot="repo-entry"]' } },
   {
     name: 'repositories-upgrade-confirm',

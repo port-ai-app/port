@@ -117,12 +117,12 @@ describe('sidebar stage session rows', () => {
   })
 })
 
-describe('held repository row', () => {
-  it('carries the cause and counts nothing for needs you', () => {
-    const entry = readyEntry({ id: REPO, compatibility: { state: 'upgrade-required', repoVersion: '0.0', appVersion: '1.6' } })
+describe('repository row with an error', () => {
+  it('is marked and counts nothing for needs you', () => {
+    const entry = readyEntry({ id: REPO })
     const needsYou = [{ repoId: REPO, number: NUMBER, ticket: null } as unknown as NeedsYouItem]
-    const row = pipelinesModel([entry], boardSnapshot([repositoryState([])]), READY, needsYou, []).repos[0]
-    expect(row).toMatchObject({ held: 'upgrade-required', needsYouCount: 0 })
+    const row = pipelinesModel([entry], boardSnapshot([repositoryState([])]), READY, needsYou, [], undefined, 'unknown', new Set([REPO])).repos[0]
+    expect(row).toMatchObject({ hasError: true, needsYouCount: 0 })
   })
 })
 

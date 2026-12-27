@@ -37,8 +37,8 @@ describe('entryHeaderPill', () => {
     expect(entryHeaderPill(notReady({ kind: 'directory-missing' }), RUN).status).toBe('idle')
   })
 
-  it('shows Held for a held repository', () => {
-    expect(entryHeaderPill(readyEntry({ compatibility: upgrade }), RUN)).toEqual({ status: 'attention', label: 'Held' })
+  it.each([upgrade, newer])('shows a repository in $state as an error', (compatibility) => {
+    expect(entryHeaderPill(readyEntry({ compatibility }), RUN).status).toBe('danger')
   })
 
   it('falls back to the run pill', () => {
@@ -47,7 +47,7 @@ describe('entryHeaderPill', () => {
 })
 
 describe('entryBanners', () => {
-  const base = { name: 'o/a', keyMissing: false, stackingWarning: false }
+  const base = { keyMissing: false, stackingWarning: false }
 
   it('is empty for a healthy repository', () => {
     expect(entryBanners({ ...base, entry: readyEntry({ compatibility: current }) })).toEqual([])
@@ -56,13 +56,8 @@ describe('entryBanners', () => {
   it('lists stops before warnings', () => {
     const entry = readyEntry({ compatibility: upgrade, diagnostics: [{ kind: 'permissions-missing' }] })
     const banners = entryBanners({ ...base, entry, keyMissing: true, stackingWarning: true })
-    expect(banners.map((b) => b.key)).toEqual(['key-missing', 'upgrade-required', 'diagnostic-0', 'stacking'])
-    expect(banners.map((b) => b.tone)).toEqual(['danger', 'danger', 'attention', 'attention'])
-  })
-
-  it('offers Update port when the repository is newer than the app', () => {
-    const banners = entryBanners({ ...base, entry: readyEntry({ compatibility: newer }) })
-    expect(banners[0]).toMatchObject({ key: 'update-port', tone: 'danger', action: { kind: 'update-port' } })
+    expect(banners.map((b) => b.key)).toEqual(['key-missing', 'diagnostic-0', 'stacking'])
+    expect(banners.map((b) => b.tone)).toEqual(['danger', 'attention', 'attention'])
   })
 
   it('carries an add-key action', () => {

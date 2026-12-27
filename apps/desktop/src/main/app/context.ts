@@ -7,6 +7,8 @@ import { createDenialLedger } from '@/main/pipeline/denials/store'
 import { createStackApprovals } from '@/main/pipeline/stack-approvals/store'
 import { createModelReadings, type ModelReadingStore } from '@/main/sessions/runtime/model-readings'
 import { createSignInStore, type SignInStore } from '@/main/sessions/runtime/sign-in'
+import { runtimePreflight } from '@/main/sessions/runtime/preflight'
+import { reportOlderModel } from '@/main/sessions/runtime/older-model-issue'
 import { createIncidentLog } from '@/main/pipeline/incidents/log'
 import { createRunStateStore } from '@/main/pipeline/state/run-state'
 import { createRunStore } from '@/main/pipeline/state/run-store'
@@ -219,6 +221,14 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
   const modelReadings = createModelReadings(platform)
   const claudeSignIn = createSignInStore(platform)
   const stores: AppContext['stores'] = { runStates, sessionIndex, scopeSnapshots: createScopeSnapshots(platform), usageLedger, runs, denialLedger, recents, pipelineState, incidentLog, telemetryConsent, modelReadings, claudeSignIn }
+  const checkOlderModel = (): void => {
+    void modelReadings.ready
+      .then(async () => {
+        const preflight = await runtimePreflight(platform, claudeSignIn)
+        reportOlderModel(issues, modelReadings.list(), preflight)
+      })
+      .catch((error: unknown) => console.error('[older-model] could not check the installed model', error))
+  }
   const tools = probeTools(platform, telemetry.enabled)
   const bundleInput = { isPackaged: app.isPackaged, mainDir: __dirname, resourcesPath: process.resourcesPath }
   const ctx: AppContext = {
@@ -272,7 +282,9 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
     onModelReading: (reading) => {
       void modelReadings.record(reading).then(
         (changed) => {
-          if (changed) emit('runtime.modelReadings', modelReadings.list())
+          if (!changed) return
+          emit('runtime.modelReadings', modelReadings.list())
+          checkOlderModel()
         },
         (error: unknown) => console.error('[model-readings] could not record a reading', error),
       )
@@ -322,6 +334,7 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
     },
   }
 
+  checkOlderModel()
   void autoRestore.run()
   void update.service.check('startup')
   void recordLaunch(ctx, tools)

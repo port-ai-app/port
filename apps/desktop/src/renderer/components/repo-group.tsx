@@ -7,6 +7,7 @@ import { StatusPill } from '@/renderer/components/status-pill'
 import { StatusPillMenu } from '@/renderer/components/status-pill-menu'
 import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
+import { ERROR_PILL } from '@/renderer/app/issues/copy'
 import { phaseLineOf } from '@/renderer/app/pipelines-model'
 import { REPO_SCREENS } from '@/renderer/app/repo-nav-model'
 import { runStateMenu } from '@/renderer/app/repo-pill'
@@ -175,6 +176,26 @@ export function RepoGroup({ row, count, collapsed, selectedKey, selection, activ
     )
   }
 
+  if (row.hasError) {
+    return (
+      <div data-slot="repo-group">
+        <Link
+          to={ROUTE_IDS.board}
+          search={{ repo: row.repoId }}
+          aria-current={activeScreen?.repoId === row.repoId ? 'page' : undefined}
+          className={cn('flex h-7 items-center gap-1.5 rounded-md px-2 text-body text-foreground-secondary hover:bg-accent outline-none focus-visible:ring-2 focus-visible:ring-ring', activeScreen?.repoId === row.repoId && SELECTED_ROW_CLASS)}
+        >
+          <span className="w-3.5 shrink-0" />
+          <span className="flex-1 truncate" title={row.name}>
+            {row.label}
+          </span>
+          <StatusPill status="danger" label={ERROR_PILL} />
+        </Link>
+        <SessionsList row={row} selectedKey={selectedKey} selection={selection} marks={marks} />
+      </div>
+    )
+  }
+
   const holds = repoHoldsSelection(row, collapsed, selectedKey, activeScreen, selection)
   const toggleLabel = repoToggleLabel(row.label, collapsed, holds)
 
@@ -187,9 +208,9 @@ export function RepoGroup({ row, count, collapsed, selectedKey, selection, activ
         <span className="flex-1 truncate" title={row.name}>
           {row.label}
         </span>
-        {row.held !== null || row.needsKey || row.appNotInstalled ? (
+        {row.needsKey || row.appNotInstalled ? (
           <Link to={ROUTE_IDS.settings} search={{ section: 'repositories', repo: row.repoId }} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            {row.held !== null ? <StatusPill status="attention" label="Held" /> : row.needsKey ? <StatusPill status="danger" label="Needs key" /> : <StatusPill status="danger" label="Needs app" />}
+            {row.needsKey ? <StatusPill status="danger" label="Needs key" /> : <StatusPill status="danger" label="Needs app" />}
           </Link>
         ) : (
           <>

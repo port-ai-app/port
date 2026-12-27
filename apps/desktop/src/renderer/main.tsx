@@ -27,6 +27,10 @@ import { sharedSubscriptions } from '@/renderer/data/subscriptions'
 import { checkForUpdates } from '@/renderer/app/update/actions'
 import { createScreenTracker } from '@/renderer/app/screen-tracking'
 import { perform } from '@/renderer/data/perform'
+import { startHeartbeat } from '@/renderer/data/heartbeat'
+import { currentIssues } from '@/renderer/data/issues'
+import { issueScreens } from '@/utils/issues/screens'
+import { ISSUES } from '@/utils/issues/table'
 
 const app = document.querySelector<HTMLDivElement>('#app')
 
@@ -80,6 +84,7 @@ const actionDeps: KeyboardDeps = {
   },
   checkForUpdates: () => void checkForUpdates(queryClient),
   currentListNavigator: () => currentListNavigator() ?? undefined,
+  blocked: () => issueScreens(ISSUES, currentIssues(queryClient), null).appErrors.length > 0,
 }
 
 const trackScreen = createScreenTracker((screen) => {
@@ -87,6 +92,7 @@ const trackScreen = createScreenTracker((screen) => {
 })
 
 installKeyboardMap(actionDeps)
+startHeartbeat(queryClient)
 sharedSubscriptions().subscribe('app.command', (command) => runAppCommand(command, actionDeps))
 
 async function boot(): Promise<void> {
