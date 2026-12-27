@@ -23,6 +23,12 @@ export interface VersionInfo {
   readonly belowMinimum: boolean
 }
 
+/** What the last sign-in test or a later session says. */
+export type SignInFact =
+  | { readonly kind: 'untested' }
+  | { readonly kind: 'verified'; readonly at: string; readonly repo: string | null; readonly elapsedMs: number }
+  | { readonly kind: 'failed'; readonly at: string; readonly diagnosis: RuntimeDiagnosis; readonly detail: string | null }
+
 /** `'runtime:preflight'`'s response. There is no failure branch: every failure *is* a diagnosis. `detail` is always the underlying message verbatim. */
 export interface RuntimePreflight {
   readonly checkedAt: string
@@ -32,6 +38,7 @@ export interface RuntimePreflight {
   readonly apiKeyInEnvironment: boolean
   readonly diagnosis: RuntimeDiagnosis
   readonly detail: string | null
+  readonly signIn: SignInFact
 }
 
 /** `'runtime:probe'`'s response — one `query()` turn, against a registered repository or an app-owned scratch directory. `repo` names which repository the probe ran against; `null` is repository-free mode. */

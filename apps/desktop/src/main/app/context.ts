@@ -6,6 +6,7 @@ import { chooseDirectory, chooseFolder, chooseSavePath } from '@/main/app/shell/
 import { createDenialLedger } from '@/main/pipeline/denials/store'
 import { createStackApprovals } from '@/main/pipeline/stack-approvals/store'
 import { createModelReadings, type ModelReadingStore } from '@/main/sessions/runtime/model-readings'
+import { createSignInStore, type SignInStore } from '@/main/sessions/runtime/sign-in'
 import { createIncidentLog } from '@/main/pipeline/incidents/log'
 import { createRunStateStore } from '@/main/pipeline/state/run-state'
 import { createRunStore } from '@/main/pipeline/state/run-store'
@@ -118,6 +119,7 @@ export type AppContext = Platform & {
     readonly incidentLog: IncidentLog
     readonly telemetryConsent: ReturnType<typeof createTelemetryConsent>
     readonly modelReadings: ModelReadingStore
+    readonly claudeSignIn: SignInStore
   }
   readonly live: {
     readonly watcher: PipelineWatcher
@@ -215,7 +217,8 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
   let live: AppContext['live'] | null = null
   const telemetryConsent = createTelemetryConsent(platform, telemetry)
   const modelReadings = createModelReadings(platform)
-  const stores: AppContext['stores'] = { runStates, sessionIndex, scopeSnapshots: createScopeSnapshots(platform), usageLedger, runs, denialLedger, recents, pipelineState, incidentLog, telemetryConsent, modelReadings }
+  const claudeSignIn = createSignInStore(platform)
+  const stores: AppContext['stores'] = { runStates, sessionIndex, scopeSnapshots: createScopeSnapshots(platform), usageLedger, runs, denialLedger, recents, pipelineState, incidentLog, telemetryConsent, modelReadings, claudeSignIn }
   const tools = probeTools(platform, telemetry.enabled)
   const bundleInput = { isPackaged: app.isPackaged, mainDir: __dirname, resourcesPath: process.resourcesPath }
   const ctx: AppContext = {
@@ -254,6 +257,12 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
       usageLedger.observe(snapshot)
       notifier.observe(snapshot)
       stageLauncher.observe(snapshot)
+      void claudeSignIn.observe(snapshot).then(
+        (changed) => {
+          if (changed) emit('runtime.signIn', null)
+        },
+        (error: unknown) => console.error('[claude-sign-in] could not record a session result', error),
+      )
       sessionMenu.refresh()
     },
     onEntries: (delta) => emit('session.entries', delta),

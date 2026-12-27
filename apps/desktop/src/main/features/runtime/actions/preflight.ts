@@ -8,7 +8,7 @@ export const runtimePreflightAction = defineAction({
   kind: 'query',
   input: noInput,
   run: async (ctx) => {
-    const result = await runtimePreflight(ctx)
+    const result = await runtimePreflight(ctx, ctx.stores.claudeSignIn)
     ctx.funnel.preflight(claudePreflight(result.diagnosis, result.version?.belowMinimum ?? false))
     return result
   },

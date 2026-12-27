@@ -99,10 +99,14 @@ export function createWhich(): { which: (options: WhichOptions) => Promise<Which
   async function which(options: WhichOptions): Promise<WhichResult> {
     const platform = normalizePlatform(options.platform)
     const cacheKey = `${platform}:${options.command}`
-    const cached = cache.get(cacheKey)
-    if (cached !== undefined) return { ok: true, path: cached }
-
     const probe = options.probe ?? defaultProbe
+    const cached = cache.get(cacheKey)
+    if (cached !== undefined) {
+      // An uninstalled program is searched for again.
+      if (await probe(cached)) return { ok: true, path: cached }
+      cache.delete(cacheKey)
+    }
+
     const readLauncher = options.readLauncher ?? defaultReadLauncher
     const searched: string[] = []
 
