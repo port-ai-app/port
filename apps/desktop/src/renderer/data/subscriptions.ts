@@ -10,7 +10,7 @@ import type { RuntimePreflight } from '@/types/runtime'
 import type { RepoId } from '@/utils/repos'
 import { NEWEST_MODELS, sameCliVersion, type ModelReadings } from '@/utils/runtime/models'
 import type { EventListener, SubscribableEvent, SubscriptionBridge, Subscriptions } from '@/types/data'
-import { ipcQueryOptions } from '@/renderer/data/query'
+import { FOCUS_CHECKS, ipcQueryOptions } from '@/renderer/data/query'
 import { invoke } from '@/renderer/data/invoke'
 import { connectTranscriptCache } from '@/renderer/data/transcript'
 
@@ -111,8 +111,27 @@ function refreshProbes(client: QueryClient, previous: BoardSnapshot | undefined,
   if (previous === undefined) return
   const before = unavailableKinds(previous)
   for (const [repoId, kind] of unavailableKinds(next)) {
-    if (before.has(repoId) && before.get(repoId) !== kind) void client.invalidateQueries({ queryKey: ipcQueryOptions('auth.appInstall', { repoId }).queryKey })
+    if (!before.has(repoId) || before.get(repoId) === kind) continue
+    void client.invalidateQueries({ queryKey: ipcQueryOptions('auth.appInstall', { repoId }).queryKey })
+    void client.invalidateQueries({ queryKey: ipcQueryOptions('gh.status').queryKey })
+    void client.invalidateQueries({ queryKey: ipcQueryOptions('repos.access', { repoId }).queryKey })
   }
+}
+
+/** TanStack's own focus option reacts only to visibility, so switching from another window needs the `focus` event. */
+function connectFocusChecks(client: QueryClient, target: EventTarget | null): () => void {
+  if (target === null) return () => {}
+  const recheck = (): void => {
+    for (const [channel, minAgeMs] of FOCUS_CHECKS) {
+      void client.refetchQueries({ queryKey: [channel], type: 'active', predicate: (query) => Date.now() - query.state.dataUpdatedAt > minAgeMs })
+    }
+  }
+  target.addEventListener('focus', recheck)
+  return () => target.removeEventListener('focus', recheck)
+}
+
+function connectSignInCache(client: QueryClient, subscriptions: Subscriptions): () => void {
+  return subscriptions.subscribe('runtime.signIn', () => void client.invalidateQueries({ queryKey: ipcQueryOptions('runtime.preflight').queryKey }))
 }
 
 /** A CLI that updated itself shows up first in a session's reading, so a differing version rechecks the preflight. */
@@ -141,7 +160,7 @@ function connectIssuesCache(client: QueryClient, subscriptions: Subscriptions): 
   })
 }
 
-export function connectQueryCache(client: QueryClient, subscriptions: Subscriptions = sharedSubscriptions()): () => void {
+export function connectQueryCache(client: QueryClient, subscriptions: Subscriptions = sharedSubscriptions(), focusTarget: EventTarget | null = typeof window === 'undefined' ? null : window): () => void {
   const key = ipcQueryOptions('board.snapshot').queryKey
   const detachBoard = subscriptions.subscribe('board.update', (snapshot) => {
     void client.cancelQueries({ queryKey: key })
@@ -153,7 +172,11 @@ export function connectQueryCache(client: QueryClient, subscriptions: Subscripti
   const detachModelReadings = connectModelReadingsCache(client, subscriptions)
   const detachTranscripts = connectTranscriptCache(client, subscriptions, invoke)
   const detachIssues = connectIssuesCache(client, subscriptions)
+  const detachSignIn = connectSignInCache(client, subscriptions)
+  const detachFocus = connectFocusChecks(client, focusTarget)
   return () => {
+    detachFocus()
+    detachSignIn()
     detachIssues()
     detachModelReadings()
     detachBoard()

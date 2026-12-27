@@ -43,8 +43,7 @@ export function RuntimeSection({ setup }: RuntimeSectionProps) {
   return (
     <QuerySection title={CLAUDE_CODE_TITLE} query={preflightQuery} errorMessage={cardCheckError(CLAUDE_CODE_SUBJECT)}>
       {(preflight) => {
-        const model = runtimeDiagnosisModel(preflight, setup.probe, readyRepo, setup.probeError, setup.loading.repo)
-        const checkedAt = setup.probe?.checkedAt ?? preflight.checkedAt
+        const model = runtimeDiagnosisModel(preflight, readyRepo, setup.probeError, setup.loading.repo)
         const ready = preflight.diagnosis === 'verified' || preflight.diagnosis === 'unverified'
         const action =
           model.action === null ? null : model.action.disabledReason !== null ? (
@@ -78,7 +77,7 @@ export function RuntimeSection({ setup }: RuntimeSectionProps) {
             {ready && olderModels.length > 0 ? (
               <OlderModelBanner older={olderModels} action={{ label: RECHECK_LABEL, onClick: () => void preflightQuery.refetch() }} className="mb-2" />
             ) : null}
-            <SettingsRow label={CLI_ROW_LABEL} helper={checkedAgoLine(formatAgoSince(checkedAt, new Date()))}>
+            <SettingsRow label={CLI_ROW_LABEL} helper={checkedAgoLine(formatAgoSince(preflight.checkedAt, new Date()))}>
               <span className="font-mono text-small text-muted-foreground">{model.versionLine ?? NOT_COUNTED}</span>
             </SettingsRow>
             <SettingsRow label={SIGN_IN_ROW_LABEL} helper={model.notes.length > 0 ? model.notes.join(' ') : undefined}>

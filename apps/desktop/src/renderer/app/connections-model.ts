@@ -35,7 +35,8 @@ function claudeLine(query: QueryLike<RuntimePreflight>, olderModels: readonly Ol
   if (query.status === 'error' || query.data === undefined) return { key, label, state: "couldn't check", age: null, tone: 'idle' }
   const { diagnosis, checkedAt } = query.data
   const age = checkedAgo(checkedAt, now)
-  if (diagnosis === 'unverified' || diagnosis === 'verified') {
+  if (diagnosis === 'unverified') return { key, label, state: 'not tested', age, tone: 'attention' }
+  if (diagnosis === 'verified') {
     if (olderModels.length > 0) return { key, label, state: 'older model', age, tone: 'attention' }
     return { key, label, state: 'ready', age, tone: 'success' }
   }

@@ -39,8 +39,9 @@ describe('connectionOverview claude line', () => {
   const older: readonly OlderModel[] = [{ reported: { family: 'sonnet', major: 4, minor: 6 }, newest: { family: 'sonnet', major: 5, minor: 6 } }]
 
   it.each([
-    { name: 'older model', diagnosis: 'unverified', olderModels: older, state: 'older model', tone: 'attention' },
-    { name: 'no older model', diagnosis: 'unverified', olderModels: [], state: 'ready', tone: 'success' },
+    { name: 'older model', diagnosis: 'verified', olderModels: older, state: 'older model', tone: 'attention' },
+    { name: 'no older model', diagnosis: 'verified', olderModels: [], state: 'ready', tone: 'success' },
+    { name: 'an untested sign-in wins over an older model', diagnosis: 'unverified', olderModels: older, state: 'not tested', tone: 'attention' },
     { name: 'a missing CLI still wins', diagnosis: 'cli-missing', olderModels: older, state: undefined, tone: 'danger' },
   ] as const)('$name', ({ diagnosis, olderModels, state, tone }) => {
     const preflight = { status: 'success', data: { diagnosis, checkedAt: CHECKED } as RuntimePreflight } as const

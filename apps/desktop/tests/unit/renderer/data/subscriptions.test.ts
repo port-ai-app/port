@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query'
+import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
 import { ipcQueryOptions } from '@/renderer/data/query'
 import { connectQueryCache } from '@/renderer/data/subscriptions'
@@ -32,6 +32,29 @@ function connect() {
   const stale = () => ({ install: client.getQueryState(install)?.isInvalidated, service: client.getQueryState(service)?.isInvalidated })
   return { push: (next: BoardSnapshot) => push(next), stale }
 }
+
+describe('connectQueryCache focus checks', () => {
+  it('refetches a check older than its minimum age and leaves a recent one and runtime.probe alone', async () => {
+    const target = new EventTarget()
+    const client = new QueryClient()
+    const fetched: string[] = []
+    const watch = (channel: string, ageMs: number): void => {
+      client.setQueryData([channel, null], {}, { updatedAt: Date.now() - ageMs })
+      new QueryObserver(client, { queryKey: [channel, null], queryFn: () => Promise.resolve(fetched.push(channel)), staleTime: Infinity }).subscribe(() => {})
+    }
+    watch('runtime.preflight', 20_000)
+    watch('gh.status', 1_000)
+    watch('repos.access', 20_000)
+    watch('runtime.probe', 3_600_000)
+    const detach = connectQueryCache(client, { subscribe: () => () => {} }, target)
+
+    target.dispatchEvent(new Event('focus'))
+    await Promise.resolve()
+
+    expect(fetched).toEqual(['runtime.preflight'])
+    detach()
+  })
+})
 
 describe('connectQueryCache model readings', () => {
   it.each([

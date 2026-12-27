@@ -17,7 +17,7 @@ export const appCommand = defineEvent<AppCommand>()('app.command')
 export const runtimeModelReadings = defineEvent<ModelReadings>()('runtime.modelReadings')
 
 /** A session changed what is remembered about the Claude sign-in; the renderer reads it again. */
-export const runtimeSignIn = defineEvent<null>()('runtime.signIn')
+export const runtimeSignIn = defineEvent<true>()('runtime.signIn')
 
 /** The full issue list, so a missed event is repaired by the next one. */
 export const issuesUpdate = defineEvent<readonly Issue[]>()('issues.update')

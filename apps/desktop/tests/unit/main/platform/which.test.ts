@@ -22,6 +22,15 @@ describe('which', () => {
     expect(await createWhich().which({ command: 'claude', env, platform, probe: probeOf(project) })).toMatchObject({ ok: false, kind: 'not-found' })
   })
 
+  it('searches again once a found program is gone', async () => {
+    const lookup = createWhich()
+    const find = (...present: readonly string[]) => lookup.which({ command: 'gh', env: { PATH: '/a:/b' }, platform: 'linux', probe: probeOf(...present) })
+    await find('/a/gh')
+
+    expect(await find('/b/gh')).toEqual({ ok: true, path: '/b/gh' })
+    expect(await find()).toMatchObject({ ok: false, kind: 'not-found' })
+  })
+
   it('still honours an explicit override inside a project', async () => {
     const path = '/port/node_modules/.bin/claude'
     expect(await createWhich().which({ command: 'claude', env: { PATH: '', PORT_CLAUDE_PATH: path }, platform: 'linux', probe: probeOf(path) })).toEqual({ ok: true, path })

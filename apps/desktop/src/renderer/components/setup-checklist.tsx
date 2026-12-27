@@ -3,6 +3,7 @@ import { Circle, CircleCheck, Loader2 } from 'lucide-react'
 import { ErrorBanner } from '@/renderer/components/error-banner'
 import { GithubSignIn } from '@/renderer/components/github-sign-in'
 import { SettingsRow } from '@/renderer/components/settings-section'
+import { StatusPill } from '@/renderer/components/status-pill'
 import { Button } from '@/renderer/components/ui/button'
 import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { PENDING_LABEL, ADD_REPOSITORY, CHECK_AGAIN, GH_STACK_INSTALL_COMMAND, INSTALL_GUIDE_LABEL, INSTALL_GUIDE_URL, PROBE_UNREACHABLE, STEP_DONE_LABEL, STEP_LABEL, TEST_SIGN_IN, blockedLabel } from '@/renderer/lib/setup-copy'
@@ -31,10 +32,13 @@ function StepAction({ step, setup }: { readonly step: ChecklistStep; readonly se
       )
     case 'claude-sign-in':
       return (
-        <Button variant="secondary" size="small" disabled={pending.probe} onClick={() => void setup.testSignIn()}>
-          {pending.probe ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
-          {pending.probe ? PENDING_LABEL.test : TEST_SIGN_IN}
-        </Button>
+        <>
+          {loading.claude ? null : <StatusPill status={setup.model.claude.pillStatus} label={setup.model.claude.pillLabel} />}
+          <Button variant="secondary" size="small" disabled={pending.probe} onClick={() => void setup.testSignIn()}>
+            {pending.probe ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
+            {pending.probe ? PENDING_LABEL.test : TEST_SIGN_IN}
+          </Button>
+        </>
       )
     case 'gh-stack':
       return (

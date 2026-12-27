@@ -259,7 +259,7 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
       stageLauncher.observe(snapshot)
       void claudeSignIn.observe(snapshot).then(
         (changed) => {
-          if (changed) emit('runtime.signIn', null)
+          if (changed) emit('runtime.signIn', true)
         },
         (error: unknown) => console.error('[claude-sign-in] could not record a session result', error),
       )

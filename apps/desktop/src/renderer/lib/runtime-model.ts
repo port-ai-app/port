@@ -1,10 +1,10 @@
 // The Settings screen's Claude Code section (#316) — pure
-// `(preflight, probe, readyRepo, probeError) → display model`, so
+// `(preflight, readyRepo, probeError) → display model`, so
 // `screen.tsx`/`runtime-section.tsx` only ever render what this function
 // returns, and every UX-state decision is unit-tested here rather than in a
 // component. Shares `renderer/runtime/copy.ts`'s copy table rather than
 // redeclaring any of it.
-import type { RuntimeDiagnosis, RuntimePreflight, RuntimeProbe } from '@/types/runtime'
+import type { RuntimeDiagnosis, RuntimePreflight } from '@/types/runtime'
 import type { ReadyRepo } from '@/types/repositories'
 import { CLI_OUTDATED_COPY, RUNTIME_API_KEY_NOTE, RUNTIME_COPY, RUNTIME_NO_READY_REPO_NOTE, RUNTIME_PROBE_ERROR, runtimeActionLabel } from '@/renderer/lib/runtime-copy'
 import type { PillStatus } from '@/types/components'
@@ -66,22 +66,20 @@ function versionLineFor(preflight: RuntimePreflight): string | null {
 
 export function runtimeDiagnosisModel(
   preflight: RuntimePreflight,
-  probe: RuntimeProbe | null,
   readyRepo: ReadyRepo | null,
   probeError: boolean,
   reposPending = false,
 ): RuntimeDiagnosisModel {
-  const diagnosis = probe?.diagnosis ?? preflight.diagnosis
-  const detail = probe?.detail ?? preflight.detail
+  const { diagnosis, detail, signIn } = preflight
 
   let title: string
   let body: string
   if (diagnosis === 'unverified') {
     title = PILL_LABEL.unverified
     body = 'A test runs one short turn against a registered repository.'
-  } else if (diagnosis === 'verified' && probe !== null) {
+  } else if (diagnosis === 'verified' && signIn.kind === 'verified') {
     title = PILL_LABEL.verified
-    body = probe.repo !== null ? `Verified against ${probe.repo} in ${(probe.elapsedMs / 1000).toFixed(1)}s` : `Verified in ${(probe.elapsedMs / 1000).toFixed(1)}s`
+    body = signIn.repo !== null ? `Verified against ${signIn.repo} in ${(signIn.elapsedMs / 1000).toFixed(1)}s` : `Verified in ${(signIn.elapsedMs / 1000).toFixed(1)}s`
   } else {
     const copy = RUNTIME_COPY[diagnosis]
     title = copy.title
@@ -89,7 +87,7 @@ export function runtimeDiagnosisModel(
   }
 
   const notes: string[] = []
-  if (probe?.apiKeyInEnvironment ?? false) notes.push(RUNTIME_API_KEY_NOTE)
+  if (preflight.apiKeyInEnvironment) notes.push(RUNTIME_API_KEY_NOTE)
   if (preflight.version?.belowMinimum ?? false) notes.push(CLI_OUTDATED_COPY.title)
 
   const label = runtimeActionLabel(diagnosis)

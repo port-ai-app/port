@@ -71,9 +71,12 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
       version: scenario === 'nothing-set-up' ? null : { raw: '2.1.3', belowMinimum: false },
       credentials: { present: scenario !== 'nothing-set-up', expiresAt: null, hasRefreshToken: scenario !== 'nothing-set-up' },
       apiKeyInEnvironment: false,
-      diagnosis: scenario === 'nothing-set-up' ? 'cli-missing' : 'unverified',
+      diagnosis: scenario === 'nothing-set-up' ? 'cli-missing' : 'verified',
       detail: null,
+      signIn: scenario === 'nothing-set-up' ? { kind: 'untested' } : { kind: 'verified', at: now.toISOString(), repo: 'acme/widgets', elapsedMs: 420 },
     }),
+    'git.status': () => ({ kind: 'present', checkedAt: now.toISOString(), version: '2.47.0' }),
+    'repos.access': () => ({ checkedAt: now.toISOString(), path: '/home/operator/widgets', trust: 'trusted', access: { kind: 'has-access', repo: 'acme/widgets' } }),
     'runtime.modelReadings': () =>
       scenario === 'older-model' ? { sonnet: { requested: 'sonnet', reported: 'claude-sonnet-4-6', cliVersion: '2.1.3', startedAt: now.toISOString() } } : {},
     'issues.list': () => [],
