@@ -1,12 +1,12 @@
-// The Set up port state both the setup screen and Settings → Connections read: five queries, the sign-in probe and the add-repository action, folded through `setupModel`.
+// The Set up port state both the setup screen and Settings → Connections read: five queries, the sign-in test and the add-repository action, folded through `setupModel`.
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useAction } from '@/renderer/data/use-action'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
-import { useIpcQuery } from '@/renderer/data/query'
+import { ipcQueryOptions, useIpcQuery } from '@/renderer/data/query'
 import { setupModel } from '@/renderer/lib/setup-model'
 import { isReadyRepo } from '@/utils/repos'
 import type { IdentityStatus } from '@/types/identity'
-import type { RuntimeProbe } from '@/types/runtime'
 
 /** Polls every 2 s while authorizing (waiting for device-code entry), 30 s otherwise. */
 const IDENTITY_REFETCH_INTERVAL = (data: IdentityStatus | undefined): number => (data?.kind === 'authorizing' ? 2_000 : 30_000)
@@ -19,17 +19,18 @@ export function useSetup() {
   const repos = useIpcQuery('repos.list')
   const probeAction = useAction('runtime.probe')
   const addRepo = useActionMutation('repos.add', { invalidates: ['repos.list'] })
-  const [probe, setProbe] = useState<RuntimeProbe | null>(null)
+  const client = useQueryClient()
   const [probeError, setProbeError] = useState(false)
   const [repoError, setRepoError] = useState<string | null>(null)
 
-  const model = setupModel(preflight, probe, gh, identity.data ?? null, stack, repos)
+  const model = setupModel(preflight, gh, identity.data ?? null, stack, repos)
   const firstReady = repos.data?.ok === true ? repos.data.repositories.find(isReadyRepo) : undefined
 
   async function testSignIn(): Promise<void> {
     setProbeError(false)
     try {
-      setProbe(await probeAction.run({ repoId: firstReady !== undefined ? firstReady.id : null }))
+      await probeAction.run({ repoId: firstReady !== undefined ? firstReady.id : null })
+      await client.invalidateQueries({ queryKey: ipcQueryOptions('runtime.preflight').queryKey })
     } catch {
       setProbeError(true)
     }
@@ -43,7 +44,6 @@ export function useSetup() {
 
   return {
     model,
-    probe,
     firstReady,
     anyErrored: preflight.status === 'error' || gh.status === 'error' || stack.status === 'error' || repos.status === 'error',
     loading: { claude: preflight.status === 'pending', gh: gh.status === 'pending', stack: stack.status === 'pending', repo: repos.status === 'pending' },

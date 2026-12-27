@@ -1,6 +1,6 @@
-// The Set up port checklist's own `(preflight, probe, gh, identity, repos) → display
+// The Set up port checklist's own `(preflight, gh, identity, repos) → display
 // model` — the launch redirect reuses `complete` directly, so the two can never disagree.
-import type { RuntimeDiagnosis, RuntimePreflight, RuntimeProbe } from '@/types/runtime'
+import type { RuntimeDiagnosis, RuntimePreflight } from '@/types/runtime'
 import { RUNTIME_API_KEY_NOTE, RUNTIME_COPY } from '@/renderer/lib/runtime-copy'
 import { PILL_LABEL } from '@/renderer/lib/runtime-model'
 import type { GhStackExtension, GhStatus } from '@/types/gh'
@@ -13,7 +13,6 @@ import {
   CHECK_AGAIN,
   COULDNT_CHECK,
   DONE,
-  FOUND,
   foundBody,
   GH_INSTALLED,
   GH_MISSING,
@@ -24,6 +23,7 @@ import {
   GH_STACK_UNKNOWN,
   GH_UNKNOWN,
   NEEDS_YOU,
+  NOT_TESTED,
   PICK_FOLDER,
   repoSummaryText,
   SETUP_UNREACHABLE,
@@ -57,16 +57,15 @@ const CLAUDE_NOT_INSTALLED: readonly RuntimeDiagnosis[] = ['cli-missing', 'bundl
 // An unread query is never a done step.
 function stepsOf(
   preflight: QueryState<RuntimePreflight>,
-  probe: RuntimeProbe | null,
   gh: QueryState<GhStatus>,
   identity: IdentityStatus | null,
   stack: QueryState<GhStackExtension>,
   repos: QueryState<ReposListResponse>,
 ): readonly ChecklistStep[] {
-  const diagnosis = probe?.diagnosis ?? preflight.data?.diagnosis
+  const diagnosis = preflight.data?.diagnosis
   const done: Record<ChecklistStepId, boolean> = {
     'claude-install': diagnosis !== undefined && !CLAUDE_NOT_INSTALLED.includes(diagnosis),
-    'claude-sign-in': diagnosis === 'verified' || diagnosis === 'unverified',
+    'claude-sign-in': diagnosis === 'verified',
     'gh-install': gh.data?.kind === 'present',
     'github-sign-in': identity?.kind === 'signed-in',
     'gh-stack': stack.data?.kind === 'installed',
@@ -92,22 +91,22 @@ function unreachableStep(message: string): SetupStep {
   return { state: 'unreachable', pillStatus: 'danger', pillLabel: COULDNT_CHECK, title: COULDNT_CHECK, body: message, bodyCommand: null, bodySuffix: '', detail: null, action: UNREACHABLE_ACTION }
 }
 
-function claudeStep(preflight: QueryState<RuntimePreflight>, probe: RuntimeProbe | null): SetupStep {
+function claudeStep(preflight: QueryState<RuntimePreflight>): SetupStep {
   if (preflight.status === 'pending') return LOADING_STEP
   if (preflight.status === 'error' || preflight.data === undefined) {
     return unreachableStep(SETUP_UNREACHABLE)
   }
 
   const data = preflight.data
-  const diagnosis = probe?.diagnosis ?? data.diagnosis
+  const { diagnosis, signIn } = data
 
-  if (diagnosis === 'verified' && probe !== null) {
+  if (diagnosis === 'verified' && signIn.kind === 'verified') {
     return {
       state: 'done',
       pillStatus: 'success',
       pillLabel: PILL_LABEL.verified,
       title: PILL_LABEL.verified,
-      body: verifiedBody(probe.elapsedMs),
+      body: verifiedBody(signIn.elapsedMs),
       bodyCommand: null,
       bodySuffix: '',
       detail: null,
@@ -117,10 +116,10 @@ function claudeStep(preflight: QueryState<RuntimePreflight>, probe: RuntimeProbe
 
   if (diagnosis === 'unverified') {
     return {
-      state: 'done',
-      pillStatus: 'success',
-      pillLabel: FOUND,
-      title: FOUND,
+      state: 'needs-you',
+      pillStatus: 'attention',
+      pillLabel: NOT_TESTED,
+      title: NOT_TESTED,
       body: foundBody(data.version?.raw ?? null, data.executable !== null ? data.executable.path : null),
       bodyCommand: null,
       bodySuffix: '',
@@ -130,7 +129,7 @@ function claudeStep(preflight: QueryState<RuntimePreflight>, probe: RuntimeProbe
   }
 
   const copy = RUNTIME_COPY[diagnosis]
-  const detail = probe?.detail ?? data.detail
+  const detail = data.detail
   return {
     state: 'failed',
     pillStatus: 'danger',
@@ -194,20 +193,20 @@ function repoStep(repos: QueryState<ReposListResponse>): SetupStep {
 /** `complete` is every step at `done` — a query in `error` is never `done`. */
 export function setupModel(
   preflight: QueryState<RuntimePreflight>,
-  probe: RuntimeProbe | null,
   gh: QueryState<GhStatus>,
   identity: IdentityStatus | null,
   stack: QueryState<GhStackExtension>,
   repos: QueryState<ReposListResponse>,
 ): SetupModel {
-  const claude = claudeStep(preflight, probe)
+  const claude = claudeStep(preflight)
+  const tested = preflight.data !== undefined && preflight.data.signIn.kind !== 'untested'
   const ghResult = ghStep(gh)
   const ghStack = ghStackStep(stack)
   const repo = repoStep(repos)
-  const steps = stepsOf(preflight, probe, gh, identity, stack, repos)
+  const steps = stepsOf(preflight, gh, identity, stack, repos)
   return {
     claude,
-    claudeApiKeyNote: probe?.apiKeyInEnvironment ?? false ? RUNTIME_API_KEY_NOTE : null,
+    claudeApiKeyNote: tested && preflight.data.apiKeyInEnvironment ? RUNTIME_API_KEY_NOTE : null,
     gh: ghResult,
     ghStack,
     repo,

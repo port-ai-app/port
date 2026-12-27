@@ -116,7 +116,10 @@ export function proposeChecksToast(repo: string, result: ProposeChecksResult, op
 }
 
 export function addResultToast(result: ReposAddResponse): ActionToast | null {
-  if (!result.ok) return toast('error', `Couldn't add the repository: ${result.message}`)
+  if (!result.ok) {
+    const complete = result.kind === 'no-git-repository' || result.kind === 'git-failed'
+    return toast('error', complete ? result.message : `Couldn't add the repository: ${result.message}`)
+  }
   if (result.outcome === 'cancelled') return null
   if (result.outcome === 'already-registered') return toast('info', 'Already added.')
   const added = result.repositories.find((repository) => repository.id === result.added)

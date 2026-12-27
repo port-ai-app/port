@@ -6,6 +6,8 @@ import { resolveClaudeExecutable } from '@/main/sessions/runtime/locate'
 import { readClaudeVersion } from '@/main/sessions/runtime/version'
 import { classifyPreflight } from '@/main/sessions/runtime/classify'
 import { runProbe } from '@/main/sessions/runtime/probe'
+import type { SignInStore } from '@/main/sessions/runtime/sign-in'
+import { isSignInStale, signInFact } from '@/utils/runtime/sign-in'
 
 import type { RuntimePreflight, RuntimeProbe } from '@/types/runtime'
 import type { RepoId } from '@/utils/repos'
@@ -15,7 +17,7 @@ function apiKeyInEnvironment(env: Platform['env']): boolean {
   return typeof value === 'string' && value !== ''
 }
 
-export async function runtimePreflight(ctx: Pick<Platform, 'which' | 'run' | 'fs' | 'claudeHome' | 'env' | 'clock'>): Promise<RuntimePreflight> {
+export async function runtimePreflight(ctx: Pick<Platform, 'which' | 'run' | 'fs' | 'claudeHome' | 'env' | 'clock'>, signIns: SignInStore): Promise<RuntimePreflight> {
   const checkedAt = ctx.clock.now().toISOString()
   const located = await resolveClaudeExecutable(ctx)
 
@@ -28,11 +30,21 @@ export async function runtimePreflight(ctx: Pick<Platform, 'which' | 'run' | 'fs
       apiKeyInEnvironment: apiKeyInEnvironment(ctx.env),
       diagnosis: classifyPreflight({ locate: located.kind, versionUsable: false }),
       detail: located.kind === 'bundled-fallback' ? located.path : null,
+      signIn: { kind: 'untested' },
     }
   }
 
   const version = await readClaudeVersion(ctx)
   const credentials = await readCredentialsTell(ctx)
+  const program = { path: located.path, cliVersion: version.ok ? version.raw : null, credentialsPresent: credentials.present }
+
+  await signIns.ready
+  const record = signIns.current()
+  const signIn = signInFact(record, program)
+  if (record !== null && isSignInStale(record, program)) await signIns.forget()
+
+  const classified = classifyPreflight({ locate: 'found', versionUsable: version.ok })
+  const tested = classified === 'unverified' && signIn.kind !== 'untested' ? signIn : null
 
   return {
     checkedAt,
@@ -40,8 +52,9 @@ export async function runtimePreflight(ctx: Pick<Platform, 'which' | 'run' | 'fs
     version: version.ok ? { raw: version.raw, belowMinimum: version.belowMinimum } : null,
     credentials,
     apiKeyInEnvironment: apiKeyInEnvironment(ctx.env),
-    diagnosis: classifyPreflight({ locate: 'found', versionUsable: version.ok }),
-    detail: null,
+    diagnosis: tested === null ? classified : tested.kind === 'verified' ? 'verified' : tested.diagnosis,
+    detail: tested?.kind === 'failed' ? tested.detail : null,
+    signIn,
   }
 }
 

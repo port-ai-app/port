@@ -10,6 +10,7 @@ import { Button } from '@/renderer/components/ui/button'
 interface ErrorBannerAction {
   readonly label: string
   readonly onClick: () => void
+  readonly disabled?: boolean
 }
 
 interface ErrorBannerProps {
@@ -27,7 +28,7 @@ export function ErrorBanner({ message, action, tone = 'danger', className }: Err
       <Icon aria-hidden="true" className="size-4 shrink-0" />
       <div className="min-w-0 flex-1 wrap-anywhere">{message}</div>
       {action !== undefined ? (
-        <Button variant="outline" size="small" onClick={action.onClick} className="shrink-0">
+        <Button variant="outline" size="small" onClick={action.onClick} disabled={action.disabled} className="shrink-0">
           {action.label}
         </Button>
       ) : null}

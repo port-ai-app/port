@@ -45,7 +45,7 @@ export const TEST_SIGN_IN = 'Test sign-in'
 export const ADD_REPOSITORY = 'Add repository'
 
 export const COULDNT_CHECK = "Couldn't check"
-export const FOUND = 'Found'
+export const NOT_TESTED = 'Not tested'
 export const DONE = 'Done'
 export const NEEDS_YOU = 'Needs you'
 

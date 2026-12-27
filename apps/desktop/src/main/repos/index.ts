@@ -107,7 +107,12 @@ export function createRepos(ctx: ReposContext, issues: Pick<IssueStore, 'set' | 
 
     // Resolve to the git root before the duplicate check, so a subdirectory of an already-registered repository is not registered a second time.
     const rootResult = await resolveGitRoot(ctx, picked)
-    const effectivePath = rootResult.ok ? rootResult.root : picked
+    if (!rootResult.ok) {
+      return rootResult.kind === 'not-a-repository'
+        ? { ok: false, kind: 'no-git-repository', message: 'This folder has no Git repository. Choose another folder.' }
+        : { ok: false, kind: 'git-failed', message: `Couldn't check this folder for a Git repository: ${rootResult.message}` }
+    }
+    const effectivePath = rootResult.root
 
     const existingIndex = registry.repositories.findIndex((existing) => pathOps.samePath(existing, effectivePath))
     if (existingIndex !== -1) {

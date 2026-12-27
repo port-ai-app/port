@@ -79,12 +79,28 @@ export const SCENARIO_LANDING: Readonly<Record<NonDefaultScenario, string | null
   'signed-out': '#/setup',
   'no-access': null,
   'older-model': null,
+  'claude-untested': '#/setup',
+  'claude-signed-out': '#/setup',
 }
 
 export const VARIANT_TARGETS: readonly VariantTarget[] = [
   { name: 'needs-you-empty', scenario: 'empty', target: { hash: '#/needs-you', container: '#app', ready: '[data-slot="needs-you-empty"]' } },
   { name: 'board-older-model', scenario: 'older-model', target: { hash: '#/board', container: '#app', ready: '[data-slot="older-model-banner"]' } },
   { name: 'connections-older-model', scenario: 'older-model', target: { hash: '#/settings?section=connections', container: '#app', ready: '[data-slot="settings-section"] [data-slot="older-model-banner"]' } },
+  { name: 'setup-claude-untested', scenario: 'claude-untested', target: { hash: '#/setup', container: '#app', ready: 'text=Not tested' } },
+  {
+    name: 'status-claude-untested',
+    scenario: 'claude-untested',
+    target: { hash: '#/settings', container: '#app', ready: '[data-slot="settings-row"]' },
+    variant: { name: 'popover', click: '[data-slot="status-dot"]', ready: '[data-slot="status-popover"]:has-text("not tested")', restore: '[data-slot="settings-row"]' },
+  },
+  {
+    name: 'repositories-no-git',
+    scenario: 'claude-untested',
+    target: { hash: '#/settings?section=repositories', container: '#app', ready: '[data-slot="repo-entry"]' },
+    variant: { name: 'toast', click: 'button:has-text("Add repository")', ready: 'text=This folder has no Git repository' },
+  },
+  { name: 'setup-claude-signed-out', scenario: 'claude-signed-out', target: { hash: '#/setup', container: '#app', ready: 'text=Signed out' } },
   { name: 'releases-empty', scenario: 'empty', target: { hash: '#/releases', container: '#app', ready: '[data-slot="releases-empty"]' } },
   { name: 'audit-empty', scenario: 'empty', target: { hash: '#/settings?section=logs&log=audit', container: '#app', ready: '[data-slot="audit-empty"]' } },
   { name: 'incidents-empty', scenario: 'empty', target: { hash: '#/settings?section=logs&log=incidents', container: '#app', ready: '[data-slot="incidents-empty"]' } },

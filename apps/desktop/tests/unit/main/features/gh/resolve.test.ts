@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseGhExtensions, parseGhVersion, readGhStackExtension } from '@/main/features/gh/resolve'
+import { parseGhExtensions, parseGhVersion, readGhStackExtension, readGitStatus } from '@/main/features/gh/resolve'
 import type { CommandResult } from '@/types/platform'
 
 const NOW = new Date('2026-01-01T00:00:00.000Z')
@@ -36,6 +36,17 @@ const READ_CASES: readonly { readonly name: string; readonly result: CommandResu
   { name: 'nonzero', result: { ok: false, kind: 'nonzero', code: 1, stdout: '', stderr: 'boom\n' }, kind: 'unknown' },
   { name: 'timeout', result: { ok: false, kind: 'timeout', timeoutMs: 8000, stderr: '' }, kind: 'unknown' },
 ]
+
+describe('readGitStatus', () => {
+  it.each([
+    { name: 'installed', result: { ok: true, stdout: 'git version 2.47.0.windows.1\n', stderr: '' }, expected: { kind: 'present', version: '2.47.0.windows.1' } },
+    { name: 'not installed', result: { ok: false, kind: 'not-found', command: 'git', searched: [] }, expected: { kind: 'missing' } },
+    { name: 'failing', result: { ok: false, kind: 'nonzero', code: 1, stdout: '', stderr: 'boom\n' }, expected: { kind: 'unknown', message: 'boom' } },
+    { name: 'timing out', result: { ok: false, kind: 'timeout', timeoutMs: 8000, stderr: '' }, expected: { kind: 'unknown' } },
+  ] as const)('reads Git as $name', async ({ result, expected }) => {
+    expect(await readGitStatus({ run: () => Promise.resolve(result), clock: { now: () => NOW } })).toMatchObject(expected)
+  })
+})
 
 describe('readGhStackExtension', () => {
   it.each(READ_CASES)('$name', async ({ result, kind }) => {

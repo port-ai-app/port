@@ -71,6 +71,8 @@ import { sessionQueueCancel } from '@/main/features/session/actions/queue-cancel
 import { sessionQueueEdit } from '@/main/features/session/actions/queue-edit'
 import { ghStackExtension } from '@/main/features/gh/actions/stack-extension'
 import { ghStatus } from '@/main/features/gh/actions/status'
+import { gitStatus } from '@/main/features/gh/actions/git-status'
+import { reposAccess } from '@/main/features/repos/actions/access'
 import { linearStatusAction } from '@/main/features/linear/actions/status'
 import { linearSave } from '@/main/features/linear/actions/save'
 import { linearClear } from '@/main/features/linear/actions/clear'
@@ -193,6 +195,8 @@ export const actions = [
   sessionQueueEdit,
   ghStatus,
   ghStackExtension,
+  gitStatus,
+  reposAccess,
   linearStatusAction,
   linearSave,
   linearClear,

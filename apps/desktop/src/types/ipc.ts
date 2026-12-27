@@ -18,7 +18,7 @@ export type ReposAddResponse =
   | { readonly ok: true; readonly outcome: 'added'; readonly added: RepoId; readonly repositories: readonly RepositoryEntry[] }
   | { readonly ok: true; readonly outcome: 'cancelled' }
   | { readonly ok: true; readonly outcome: 'already-registered'; readonly existing: RepoId; readonly repositories: readonly RepositoryEntry[] }
-  | { readonly ok: false; readonly kind: RegistryFailureKind; readonly message: string }
+  | { readonly ok: false; readonly kind: RegistryFailureKind | 'no-git-repository' | 'git-failed'; readonly message: string }
 
 export type ReposRemoveResponse =
   | { readonly ok: true; readonly repositories: readonly RepositoryEntry[] }

@@ -6,6 +6,9 @@ export type GhStatus =
   | { readonly kind: 'missing'; readonly checkedAt: string }
   | { readonly kind: 'unknown'; readonly message: string; readonly checkedAt: string }
 
+/** The same three outcomes for `git --version`. */
+export type GitStatus = GhStatus
+
 // Whether `gh stack link` is available; never thrown. `gh-missing` means gh itself is not installed.
 export type GhStackExtension =
   | { readonly kind: 'installed'; readonly checkedAt: string }

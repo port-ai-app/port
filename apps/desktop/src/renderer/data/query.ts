@@ -41,6 +41,15 @@ export function ipcQueryOptions<C extends QueryName>(channel: C, request?: Actio
   })
 }
 
+/** Checks rerun when the window is focused again, once a result is older than this many milliseconds. */
+export const FOCUS_CHECKS: readonly (readonly [QueryName, number])[] = [
+  ['runtime.preflight', 10_000],
+  ['gh.status', 10_000],
+  ['gh.stackExtension', 10_000],
+  ['git.status', 10_000],
+  ['repos.access', 60_000],
+]
+
 interface IpcQueryOptions<C extends QueryName> {
   readonly enabled?: boolean
   readonly refetchInterval?: number | ((data: ActionOutput<C> | undefined) => number | false)

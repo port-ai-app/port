@@ -67,11 +67,19 @@ export async function remoteBranches(ctx: Pick<Platform, 'git'>, root: string): 
   return { ok: true, names }
 }
 
-export async function originUrl(ctx: Pick<Platform, 'git'>, root: string): Promise<string | null> {
+export type OriginRead = { readonly kind: 'found'; readonly url: string } | { readonly kind: 'missing' } | { readonly kind: 'failed'; readonly message: string }
+
+/** `git remote get-url` exits 2 when there is no such remote. */
+export async function readOrigin(ctx: Pick<Platform, 'git'>, root: string): Promise<OriginRead> {
   const url = await ctx.git(['remote', 'get-url', 'origin'], root)
-  if (!url.ok) return null
+  if (!url.ok) return url.kind === 'nonzero' && url.code === 2 ? { kind: 'missing' } : { kind: 'failed', message: reasonOf(url) }
   const text = url.stdout.trim()
-  return text === '' ? null : text
+  return text === '' ? { kind: 'missing' } : { kind: 'found', url: text }
+}
+
+export async function originUrl(ctx: Pick<Platform, 'git'>, root: string): Promise<string | null> {
+  const origin = await readOrigin(ctx, root)
+  return origin.kind === 'found' ? origin.url : null
 }
 
 /** `origin/dev`-style name of what `origin/HEAD` points at, or `null` when it cannot be resolved. */

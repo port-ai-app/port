@@ -127,6 +127,11 @@ for (const scenario of VARIANT_SCENARIOS) {
           }
 
           await variantFixture.page.screenshot({ path: join(SCREENSHOT_DIR, `${variant.name}-${theme}.png`), animations: 'disabled', caret: 'hide' })
+          if (variant.variant?.restore !== undefined) {
+            await variantFixture.page.locator(variant.variant.restore).first().click()
+            // A still-closing overlay would read as already open to the next theme's settle.
+            await variantFixture.page.locator(variant.variant.ready).first().waitFor({ state: 'hidden' })
+          }
         })
       }
     }

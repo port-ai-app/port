@@ -13,7 +13,7 @@ export async function shouldRedirectToSetup(queryClient: QueryClient): Promise<b
       queryClient.fetchQuery(ipcQueryOptions('gh.stackExtension')),
       queryClient.fetchQuery(ipcQueryOptions('repos.list')),
     ])
-    const model = setupModel({ status: 'success', data: preflight }, null, { status: 'success', data: gh }, identity, { status: 'success', data: stack }, { status: 'success', data: repos })
+    const model = setupModel({ status: 'success', data: preflight }, { status: 'success', data: gh }, identity, { status: 'success', data: stack }, { status: 'success', data: repos })
     return !model.complete
   } catch (error) {
     console.error('[setup] launch redirect check failed', error)

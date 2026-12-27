@@ -16,10 +16,13 @@ export const appCommand = defineEvent<AppCommand>()('app.command')
 /** The stored model readings, only when a session's reading changed them. */
 export const runtimeModelReadings = defineEvent<ModelReadings>()('runtime.modelReadings')
 
+/** A session changed what is remembered about the Claude sign-in; the renderer reads it again. */
+export const runtimeSignIn = defineEvent<true>()('runtime.signIn')
+
 /** The full issue list, so a missed event is repaired by the next one. */
 export const issuesUpdate = defineEvent<readonly Issue[]>()('issues.update')
 
-export const events = [boardUpdate, sessionStatus, sessionEntries, appCommand, runtimeModelReadings, issuesUpdate] as const
+export const events = [boardUpdate, sessionStatus, sessionEntries, appCommand, runtimeModelReadings, runtimeSignIn, issuesUpdate] as const
 
 type AnyEvent = (typeof events)[number]
 
