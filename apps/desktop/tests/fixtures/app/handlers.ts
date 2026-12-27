@@ -17,7 +17,8 @@ import { fixtureReleaseIssues, fixtureReleaseStatus } from './releases'
 import { fixtureClaimPreflight } from './dialogs'
 import { fixtureFolders, fixtureSessionChanges } from './folders'
 import { fixtureInspectionFor } from './adoption'
-import { fixtureRepositoriesFor } from './repos'
+import { fixtureRepositoriesFor, SPROCKETS_ID } from './repos'
+import type { Issue } from '@/utils/issues/table'
 import { fixtureUpgradePlanFor } from './upgrade'
 import { fixtureAttachEntries } from './entries'
 import { fixturePermissionSnapshots, fixtureSessionAttach, fixtureSessionSnapshots, STREAMING_KEY } from './sessions'
@@ -58,6 +59,13 @@ function transcriptSourceFor(sessionId: string, agentId: string | null, now: Dat
   return { sessionId, agentId, path: '', sizeBytes: 0, modifiedAt: now.toISOString(), recordCount: 0, malformedLines: 0 }
 }
 
+function fixtureIssuesFor(scenario: FixtureScenario): readonly Issue[] {
+  if (scenario === 'attention' || scenario === 'failing') return [{ id: 'config-upgrade-required', repoId: SPROCKETS_ID, key: null, values: { repoVersion: '0.0', appVersion: '1.6' } }]
+  if (scenario === 'older-model') return [{ id: 'older-model', repoId: null, key: null, values: { running: ['Sonnet 4.6'], newest: ['Sonnet 5.6'] } }]
+  if (scenario === 'not-responding') return [{ id: 'main-not-responding', repoId: null, key: null, values: {} }]
+  return []
+}
+
 export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populated'): FixtureHandlers {
   return {
     // --- Screen reads, populated -------------------------------------------
@@ -85,7 +93,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'repos.access': () => ({ checkedAt: now.toISOString(), path: '/home/operator/widgets', trust: 'trusted', access: { kind: 'has-access', repo: 'acme/widgets' } }),
     'runtime.modelReadings': () =>
       scenario === 'older-model' ? { sonnet: { requested: 'sonnet', reported: 'claude-sonnet-4-6', cliVersion: '2.1.3', startedAt: now.toISOString() } } : {},
-    'issues.list': () => [],
+    'issues.list': () => fixtureIssuesFor(scenario),
     'worktrees.count': () => ({ count: 3, unreadable: [] }),
 
     'history.scan': () => {

@@ -1,9 +1,9 @@
 // The on-demand check and the update button's one seam. They run through `perform` rather than a hook
 // because the app menu, the keyboard and toast actions call them from outside React.
 import type { QueryClient } from '@tanstack/react-query'
-import type { UpdateDownloadAction } from '@/types/update'
+import type { UpdateDownloadAction, UpdateState } from '@/types/update'
 import { ipcQueryOptions } from '@/renderer/data/query'
-import { perform } from '@/renderer/data/perform'
+import { perform, type ActionToastSpec } from '@/renderer/data/perform'
 import { showActionToast } from '@/renderer/lib/background-action'
 import { createStore, useStore } from '@/renderer/lib/store'
 import { UPDATE_CHECKING } from '@/renderer/app/update/copy'
@@ -47,24 +47,28 @@ export function runDownloadAction(client: QueryClient, action: UpdateDownloadAct
 
 /** Writes the result into the `update:state` cache and never invalidates it: a refetch landing after the result would overwrite it with a stale read. */
 export async function checkForUpdates(client: QueryClient): Promise<void> {
-  if (pending.get()) return
+  await check(client, {
+    id: () => 'update-check',
+    pending: UPDATE_CHECKING,
+    result: (state) => checkToastOf(state, { update: () => void startUpdate(client), retry: () => void checkForUpdates(client) }),
+  })
+}
+
+/** An issue's Update port button: a quiet check, whose answer shows beside the button, then the download when there is a release. */
+export async function updatePort(client: QueryClient): Promise<void> {
+  const found = await check(client, { result: () => null, unreachable: null })
+  if (found?.kind === 'available') await startUpdate(client)
+}
+
+async function check(client: QueryClient, toast: ActionToastSpec<'update.check'>): Promise<UpdateState | null> {
+  if (pending.get()) return null
   pending.set(true)
   try {
-    const result = await perform(
-      {
-        name: 'update.check',
-        input: undefined,
-        toast: {
-          id: () => 'update-check',
-          pending: UPDATE_CHECKING,
-          result: (state) => checkToastOf(state, { update: () => void startUpdate(client), retry: () => void checkForUpdates(client) }),
-        },
-      },
-      { client },
-    )
-    if (result === 'unreachable') return
+    const result = await perform({ name: 'update.check', input: undefined, toast }, { client })
+    if (result === 'unreachable') return null
     const { queryKey } = ipcQueryOptions('update.state')
     client.setQueryData(queryKey, nextUpdateState(client.getQueryData(queryKey), result))
+    return result
   } finally {
     pending.set(false)
   }

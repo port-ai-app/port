@@ -25,6 +25,9 @@ import { useSessionMarks } from '@/renderer/session/marks'
 import { selectedPipelineRowKey, useSidebarSelection } from '@/renderer/app/sidebar-selection'
 import { shellPrefs, setRepoCollapsed } from '@/renderer/app/prefs'
 import { ROUTE_IDS } from '@/renderer/app/routes'
+import { useIssues } from '@/renderer/data/issues'
+import { reposWithErrors } from '@/utils/issues/screens'
+import { ISSUES } from '@/utils/issues/table'
 import { isReadyRepo } from '@/utils/repos'
 import type { RepoId } from '@/utils/repos'
 
@@ -35,6 +38,7 @@ export function SidebarRepos() {
   const snapshot = useIpcQuery('board.snapshot')
   const sessions = useIpcQuery('session.list')
   const needsYou = useNeedsYouItems()
+  const issues = useIssues()
   const marks = useSessionMarks()
   const navigate = useNavigate()
   const selection = useSidebarSelection()
@@ -73,10 +77,10 @@ export function SidebarRepos() {
   }
 
   const linearKey: LinearKeyState = linear.data === undefined ? 'unknown' : linear.data.source === null ? 'missing' : 'present'
-  const model = pipelinesModel(repos.data.repositories, snapshot.data, readiness, needsYou, sessions.data ?? [], marks.data, linearKey)
+  const model = pipelinesModel(repos.data.repositories, snapshot.data, readiness, needsYou, sessions.data ?? [], marks.data, linearKey, reposWithErrors(ISSUES, issues))
   const selectedKey = selectedPipelineRowKey(model.repos, selection)
   const countViewOf = (row: PipelineRow): RepoCountView => {
-    const view: NeedsYouCountView = needsYouCountOf({ readiness: counts.readiness, github: counts.githubOf(row.repoId) ?? PENDING_READ, count: row.ready ? row.needsYouCount : 0, held: row.ready && row.held !== null })
+    const view: NeedsYouCountView = needsYouCountOf({ readiness: counts.readiness, github: counts.githubOf(row.repoId) ?? PENDING_READ, count: row.ready ? row.needsYouCount : 0, held: row.ready && row.hasError })
     return view.kind === 'error' ? { kind: 'error', copy: needsYouCountErrorCopy(view.reason) } : view
   }
 

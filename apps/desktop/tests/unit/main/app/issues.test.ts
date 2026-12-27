@@ -12,7 +12,7 @@ const NEW = { repoVersion: '1.5', appVersion: '1.6' }
 
 const ID = 'config-upgrade-required'
 const setAt = (store: IssueStore, repoId: RepoId, key?: string) => store.set(ID, { repoId, ...(key === undefined ? {} : { key }), ...OLD })
-const shownOf = (store: IssueStore) => store.list().map(({ repoId, key, values }) => [repoId, key, values.repoVersion])
+const shownOf = (store: IssueStore) => store.list().map(({ repoId, key, values }) => [repoId, key, (values as typeof OLD).repoVersion])
 
 describe('createIssueStore', () => {
   it.each<{ name: string; run: (store: IssueStore) => void; shown: readonly unknown[]; emits: number }>([

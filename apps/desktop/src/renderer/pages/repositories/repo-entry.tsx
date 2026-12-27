@@ -63,7 +63,7 @@ function ReadyBody({ entry, onAction, onOpenConfig, openingConfig }: ReadyBodyPr
   const keyMissing = config.tracker === 'linear' && linearStatus.data !== undefined && linearStatus.data.source === null
   const stackingWarning = repoHealth(config, entry.id, snapshot.data).stackingWarning
   const upgrade = useUpgrade(entry.id, config, entry.compatibility)
-  const banners = entryBanners({ entry, name, keyMissing, stackingWarning })
+  const banners = entryBanners({ entry, keyMissing, stackingWarning })
   const showUpgrade = entry.compatibility !== undefined && (entry.compatibility.state === 'upgrade-available' || entry.compatibility.state === 'upgrade-required')
 
   function dispatch(kind: BannerAction): void {
@@ -115,10 +115,9 @@ function ReadyBody({ entry, onAction, onOpenConfig, openingConfig }: ReadyBodyPr
 }
 
 function ProblemBody({ entry, onAction }: { readonly entry: Exclude<RepositoryEntry, ReadyEntry>; readonly onAction: (kind: BannerAction) => void }) {
-  const banners = [...entryBanners({ entry, name: repoName(entry), keyMissing: false, stackingWarning: false }), bannerFor(entry.problem)]
   return (
     <>
-      <Banners banners={banners} onAction={onAction} />
+      <Banners banners={[bannerFor(entry.problem)]} onAction={onAction} />
       <MaintenanceSection repoId={entry.id} name={repoName(entry)} path={entry.path} />
     </>
   )
@@ -133,8 +132,7 @@ export function RepoEntry({ entry, runPill, collapsed, onToggle }: RepoEntryProp
   })
 
   function onAction(kind: BannerAction): void {
-    if (kind === 'update-port') void navigate({ to: ROUTE_IDS.settings, search: { section: 'general' } })
-    else if (kind === 'adopt') void navigate({ to: ROUTE_IDS.settingsRepo, params: { repoId: entry.id }, search: {} })
+    if (kind === 'adopt') void navigate({ to: ROUTE_IDS.settingsRepo, params: { repoId: entry.id }, search: {} })
     else if (kind === 'open-config') openConfig.request({ id: entry.id })
   }
 

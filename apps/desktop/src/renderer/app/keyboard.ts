@@ -100,6 +100,7 @@ const JUMP_RE = /^jump-to-session-([1-9])$/
 /** The app menu's own click, and a notification's own click — translated to the same
  *  `KeyboardAction`s a key press resolves to, then run through `runAction`. */
 export function runAppCommand(command: AppCommand, deps: KeyboardDeps): void {
+  if (deps.blocked()) return
   if (command.kind === 'open-session') {
     deps.selectSession(command.sessionKey)
     return
@@ -136,6 +137,7 @@ export function installKeyboardMap(deps: KeyboardDeps): void {
   installed = true
 
   document.addEventListener('keydown', (event) => {
+    if (deps.blocked()) return
     const mod = isMacPlatform() ? event.metaKey : event.ctrlKey
     const action = resolveKey(event.key, { mod, editableFocused: isEditable(event.target), dialogOpen: isDialogOpen() })
     if (action === null) return

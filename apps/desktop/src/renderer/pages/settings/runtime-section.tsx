@@ -3,8 +3,6 @@ import { Loader2 } from 'lucide-react'
 import { Button } from '@/renderer/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { ErrorBanner } from '@/renderer/components/error-banner'
-import { OlderModelBanner } from '@/renderer/components/older-model-banner'
-import { useOlderModels } from '@/renderer/app/use-older-models'
 import { SettingsRow } from '@/renderer/components/settings-section'
 import { StatusPill } from '@/renderer/components/status-pill'
 import { useIpcQuery } from '@/renderer/data/query'
@@ -37,7 +35,6 @@ export function RuntimeSection({ setup }: RuntimeSectionProps) {
   const preflightQuery = useIpcQuery('runtime.preflight')
   const scan = useIpcQuery('history.scan')
   const worktrees = useIpcQuery('worktrees.count')
-  const olderModels = useOlderModels()
   const readyRepo = setup.firstReady !== undefined ? { id: setup.firstReady.id, repo: setup.firstReady.config.repo } : null
   const sessionCount = scan.data?.ok === true ? String(scan.data.sessions.length) : NOT_COUNTED
 
@@ -83,11 +80,11 @@ export function RuntimeSection({ setup }: RuntimeSectionProps) {
                 className="mb-2"
               />
             ) : null}
-            {ready && olderModels.length > 0 ? (
-              <OlderModelBanner older={olderModels} action={{ label: RECHECK_LABEL, onClick: () => void preflightQuery.refetch() }} className="mb-2" />
-            ) : null}
             <SettingsRow label={CLI_ROW_LABEL} helper={checkedAgoLine(formatAgoSince(preflight.checkedAt, new Date()))}>
               <span className="font-mono text-small text-muted-foreground">{model.versionLine ?? NOT_COUNTED}</span>
+              <Button variant="outline" size="small" onClick={() => void preflightQuery.refetch()}>
+                {RECHECK_LABEL}
+              </Button>
             </SettingsRow>
             <SettingsRow label={SIGN_IN_ROW_LABEL} helper={model.notes.length > 0 ? model.notes.join(' ') : undefined}>
               <StatusPill status={model.pillStatus} label={model.pillLabel} />

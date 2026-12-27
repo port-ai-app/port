@@ -79,6 +79,16 @@ export function sameCliVersion(a: string, b: string): boolean {
   return cliVersionCore(a) === cliVersionCore(b)
 }
 
+export function modelName({ family, major, minor }: ModelVersion): string {
+  const version = minor === 0 ? String(major) : `${String(major)}.${String(minor)}`
+  return `${family.charAt(0).toUpperCase()}${family.slice(1)} ${version}`
+}
+
+export function listOf(names: readonly string[]): string {
+  if (names.length < 2) return names.join('')
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] ?? ''}`
+}
+
 export interface OlderModel {
   readonly reported: ModelVersion & { readonly family: ModelFamily }
   readonly newest: NewestModel

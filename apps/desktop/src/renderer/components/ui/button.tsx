@@ -18,6 +18,8 @@ const buttonVariants = cva(
         outline: 'border border-border bg-transparent hover:bg-accent',
         ghost: 'hover:bg-accent',
         destructive: 'bg-danger-pill text-danger-pill-foreground hover:opacity-90',
+        'danger-outline': 'border border-danger-pill-foreground bg-transparent text-danger-pill-foreground hover:opacity-80',
+        'attention-outline': 'border border-attention-pill-foreground bg-transparent text-attention-pill-foreground hover:opacity-80',
       },
       size: {
         default: 'h-8 px-3',
@@ -31,6 +33,8 @@ const buttonVariants = cva(
     },
   },
 )
+
+export type ButtonVariant = NonNullable<VariantProps<typeof buttonVariants>['variant']>
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
   asChild?: boolean

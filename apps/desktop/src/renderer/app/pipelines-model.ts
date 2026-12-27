@@ -1,6 +1,5 @@
 // Pure projection onto the sidebar — one group per registered repository, plus the sessions that
 // belong to none.
-import { holdOf } from '@/utils/repo-hold'
 import { isConfigError, isReadyRepo, repoShortName } from '@/utils/repos'
 import type { RepoId, RepoProblem, RepositoryEntry } from '@/utils/repos'
 import { isEndedRunTranscript, isLiveStageSession, isRunningSession, openHandbackOf } from '@/utils/stage/live'
@@ -128,11 +127,12 @@ export function pipelinesModel(
   sessions: readonly HostedSessionSnapshot[] = [],
   marks?: SessionMarks,
   linearKey: LinearKeyState = 'unknown',
+  errorRepos: ReadonlySet<RepoId> = new Set(),
 ): SidebarModel {
   const userSessions = orderSessions(sessions, marks)
   const registered = new Set<RepoId>(repos.map((entry) => entry.id))
   return {
-    repos: repoRows(repos, snapshot, readiness, needsYou, sessions, userSessions, linearKey),
+    repos: repoRows(repos, snapshot, readiness, needsYou, sessions, userSessions, linearKey, errorRepos),
     otherSessions: userSessions.filter((session) => session.repoId === null || !registered.has(session.repoId)),
   }
 }
@@ -145,6 +145,7 @@ function repoRows(
   sessions: readonly HostedSessionSnapshot[],
   userSessions: readonly HostedSessionSnapshot[],
   linearKey: LinearKeyState,
+  errorRepos: ReadonlySet<RepoId>,
 ): readonly PipelineRow[] {
   const needsYouNumbers = new Map<RepoId, Set<number>>()
   for (const item of needsYou) {
@@ -172,7 +173,7 @@ function repoRows(
     const itemRows = sessionsFor(entry.id, index, numbers)
     const stageNumbers = new Set(stageSessions.flatMap((s) => (s.stage !== null ? [ticketNumberOf(s.stage, index)] : [])))
 
-    const held = holdOf(entry)
+    const hasError = errorRepos.has(entry.id)
     const appNotInstalled = repoState !== undefined && !repoState.ok && repoState.reason === 'github-unavailable' && repoState.kind === 'app-not-installed'
     return {
       ready: true,
@@ -181,12 +182,12 @@ function repoRows(
       label: repoShortName(entry.config.repo),
       pill: pillFor(readiness, snapshot, entry.id, owner, sessions),
       owner,
-      held,
+      hasError,
       needsKey: entry.config.tracker === 'linear' && linearKey === 'missing',
       appNotInstalled,
       unreadableMessage: dispatchStatus?.unreadableMessage ?? null,
       inFlight: tick?.claims.length ?? 0,
-      needsYouCount: held === null ? repoNeedsYou(needsYou, entry.id) : 0,
+      needsYouCount: hasError ? 0 : repoNeedsYou(needsYou, entry.id),
       sessions: [...itemRows.filter((row) => !stageNumbers.has(row.number)), ...stageRows],
       userSessions: ownSessions,
     }

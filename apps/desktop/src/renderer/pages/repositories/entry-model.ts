@@ -14,10 +14,7 @@ import {
   UPDATE_CONFIG_PLAN_UNREADABLE,
   UPDATE_CONFIG_UP_TO_DATE,
   updateConfigOpenPr,
-  UPDATE_PORT,
-  updatePortNotice,
 } from '@/renderer/pages/repositories/copy'
-import { heldGateCopy } from '@/renderer/pages/repositories/version-copy'
 import type { PillStatus } from '@/types/components'
 import { holdOf } from '@/utils/repo-hold'
 import type { AppliedOverride, RepoCompatibility, RepoProblem, RepositoryEntry } from '@/utils/repos'
@@ -28,14 +25,14 @@ interface HeaderPill {
   readonly label: string
 }
 
-/** A problem wins, then a held dispatch, then the run state the sidebar shows. */
+/** A problem wins, then a config version error, then the run state the sidebar shows. */
 export function entryHeaderPill(entry: RepositoryEntry, runPill: HeaderPill): HeaderPill {
   if (!isReadyRepo(entry)) return isConfigError(entry.problem) ? { status: 'danger', label: 'Config error' } : { status: 'idle', label: problemLabel(entry.problem) }
-  if (holdOf(entry) !== null) return { status: 'attention', label: 'Held' }
+  if (holdOf(entry) !== null) return { status: 'danger', label: 'Error' }
   return runPill
 }
 
-export type BannerAction = 'update-port' | 'add-key' | 'open-config' | 'adopt'
+export type BannerAction = 'add-key' | 'open-config' | 'adopt'
 
 export interface EntryBanner {
   readonly key: string
@@ -46,18 +43,15 @@ export interface EntryBanner {
 
 interface BannerInput {
   readonly entry: RepositoryEntry
-  readonly name: string
   readonly keyMissing: boolean
   readonly stackingWarning: boolean
 }
 
 /** Stops first, warnings after. */
-export function entryBanners({ entry, name, keyMissing, stackingWarning }: BannerInput): readonly EntryBanner[] {
+export function entryBanners({ entry, keyMissing, stackingWarning }: BannerInput): readonly EntryBanner[] {
   const banners: EntryBanner[] = []
-  if (entry.compatibility?.state === 'update-port') banners.push({ key: 'update-port', tone: 'danger', message: updatePortNotice(name), action: { kind: 'update-port', label: UPDATE_PORT } })
   if (!isReadyRepo(entry)) return banners
   if (keyMissing) banners.push({ key: 'key-missing', tone: 'danger', message: LINEAR_KEY_MISSING, action: { kind: 'add-key', label: ADD_KEY } })
-  if (holdOf(entry) === 'upgrade-required') banners.push({ key: 'upgrade-required', tone: 'danger', message: heldGateCopy('upgrade-required', entry.compatibility, name).body })
   entry.diagnostics.forEach((diagnostic, index) => banners.push({ key: `diagnostic-${String(index)}`, tone: 'attention', message: diagnosticCopy(diagnostic) }))
   if (stackingWarning) banners.push({ key: 'stacking', tone: 'attention', message: STACKING_DELETE_BRANCH_WARNING })
   return banners

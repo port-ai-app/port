@@ -16,11 +16,13 @@ interface ErrorBannerAction {
 interface ErrorBannerProps {
   readonly message: ReactNode
   readonly action?: ErrorBannerAction
+  /** Buttons that bring their own behaviour, in place of `action`. */
+  readonly actions?: ReactNode
   readonly tone?: 'danger' | 'attention'
   readonly className?: string
 }
 
-export function ErrorBanner({ message, action, tone = 'danger', className }: ErrorBannerProps) {
+export function ErrorBanner({ message, action, actions, tone = 'danger', className }: ErrorBannerProps) {
   const attention = tone === 'attention'
   const Icon = attention ? TriangleAlert : CircleAlert
   return (
@@ -32,6 +34,7 @@ export function ErrorBanner({ message, action, tone = 'danger', className }: Err
           {action.label}
         </Button>
       ) : null}
+      {actions}
     </div>
   )
 }
