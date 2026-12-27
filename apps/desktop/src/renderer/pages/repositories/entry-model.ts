@@ -15,6 +15,7 @@ import {
   UPDATE_CONFIG_UP_TO_DATE,
   updateConfigOpenPr,
 } from '@/renderer/pages/repositories/copy'
+import { ERROR_PILL } from '@/renderer/app/issues/copy'
 import type { PillStatus } from '@/types/components'
 import { holdOf } from '@/utils/repo-hold'
 import type { AppliedOverride, RepoCompatibility, RepoProblem, RepositoryEntry } from '@/utils/repos'
@@ -28,7 +29,7 @@ interface HeaderPill {
 /** A problem wins, then a config version error, then the run state the sidebar shows. */
 export function entryHeaderPill(entry: RepositoryEntry, runPill: HeaderPill): HeaderPill {
   if (!isReadyRepo(entry)) return isConfigError(entry.problem) ? { status: 'danger', label: 'Config error' } : { status: 'idle', label: problemLabel(entry.problem) }
-  if (holdOf(entry) !== null) return { status: 'danger', label: 'Error' }
+  if (holdOf(entry) !== null) return { status: 'danger', label: ERROR_PILL }
   return runPill
 }
 

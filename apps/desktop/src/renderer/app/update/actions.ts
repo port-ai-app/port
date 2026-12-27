@@ -1,7 +1,7 @@
 // The on-demand check and the update button's one seam. They run through `perform` rather than a hook
 // because the app menu, the keyboard and toast actions call them from outside React.
 import type { QueryClient } from '@tanstack/react-query'
-import type { UpdateDownloadAction, UpdateState } from '@/types/update'
+import type { UpdateDownloadAction } from '@/types/update'
 import { ipcQueryOptions } from '@/renderer/data/query'
 import { perform, type ActionToastSpec } from '@/renderer/data/perform'
 import { showActionToast } from '@/renderer/lib/background-action'
@@ -54,21 +54,21 @@ export async function checkForUpdates(client: QueryClient): Promise<void> {
   })
 }
 
-/** An issue's Update port button: a quiet check, whose answer shows beside the button, then the download when there is a release. */
+/** An issue's Update port button: a check with no toast of its own, whose answer shows beside the button, then the download when there is a release. */
 export async function updatePort(client: QueryClient): Promise<void> {
-  const found = await check(client, { result: () => null, unreachable: null })
-  if (found?.kind === 'available') await startUpdate(client)
+  await check(client, { result: () => null })
+  // The cache, not this check's reply: a release already known survives a failed check.
+  if (client.getQueryData(ipcQueryOptions('update.state').queryKey)?.kind === 'available') await startUpdate(client)
 }
 
-async function check(client: QueryClient, toast: ActionToastSpec<'update.check'>): Promise<UpdateState | null> {
-  if (pending.get()) return null
+async function check(client: QueryClient, toast: ActionToastSpec<'update.check'>): Promise<void> {
+  if (pending.get()) return
   pending.set(true)
   try {
     const result = await perform({ name: 'update.check', input: undefined, toast }, { client })
-    if (result === 'unreachable') return null
+    if (result === 'unreachable') return
     const { queryKey } = ipcQueryOptions('update.state')
     client.setQueryData(queryKey, nextUpdateState(client.getQueryData(queryKey), result))
-    return result
   } finally {
     pending.set(false)
   }

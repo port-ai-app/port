@@ -1,5 +1,5 @@
 // DESIGN §4 ErrorBanner — a lucide icon, a message that names the fix, and
-// an optional action. Renders inside the affected region (never a dialog) —
+// an optional action. Renders inside the affected region —
 // a read failure is a region-local fact, not an app-wide interruption.
 // The attention tone carries a warning that does not stop anything.
 import { CircleAlert, TriangleAlert } from 'lucide-react'

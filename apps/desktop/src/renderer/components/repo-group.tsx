@@ -7,6 +7,7 @@ import { StatusPill } from '@/renderer/components/status-pill'
 import { StatusPillMenu } from '@/renderer/components/status-pill-menu'
 import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
+import { ERROR_PILL } from '@/renderer/app/issues/copy'
 import { phaseLineOf } from '@/renderer/app/pipelines-model'
 import { REPO_SCREENS } from '@/renderer/app/repo-nav-model'
 import { runStateMenu } from '@/renderer/app/repo-pill'
@@ -188,7 +189,7 @@ export function RepoGroup({ row, count, collapsed, selectedKey, selection, activ
           <span className="flex-1 truncate" title={row.name}>
             {row.label}
           </span>
-          <StatusPill status="danger" label="Error" />
+          <StatusPill status="danger" label={ERROR_PILL} />
         </Link>
         <SessionsList row={row} selectedKey={selectedKey} selection={selection} marks={marks} />
       </div>
