@@ -6,7 +6,9 @@ import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 export const CLIENT_ID = 'Iv23lixmKRSzbGLSAdJF';
-export const EXIT = { ok: 0, usage: 1, pending: 3, signedOut: 4, notInstalled: 5, noAccess: 6, unavailable: 7 };
+export const EXIT = { ok: 0, usage: 1, pending: 3, signedOut: 4, notInstalled: 5, noAccess: 6, unavailable: 7, noService: 8 };
+// Fixed here, so nothing in the current repository can choose where a sign-in sends its tokens.
+const SERVICE_FILE_PATH = '/port-ai-app/port/releases/latest/download/token-service.json';
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const EXPIRY_MARGIN_MS = 5 * 60_000;
@@ -18,7 +20,8 @@ const SIGN_IN_WAIT_MS = 85_000;
 const STORE_VERSION = 1;
 const BUSY = ['EPERM', 'EACCES', 'EBUSY'];
 
-const NO_SERVICE = 'No token service address. Pass --service <https address> to sign in.';
+const SERVICE_UNREACHABLE = "Couldn't reach GitHub to look up port's token service address. Try again shortly, or pass --service <https address>.";
+const SERVICE_MISSING = "port's latest release has no usable token service address. Pass --service <https address> to sign in.";
 const SIGNED_OUT = 'Not signed in to GitHub. Run `/port:sign-in`.';
 const SESSION_EXPIRED = 'Your GitHub sign-in expired. Run `/port:sign-in`.';
 const SERVICE_DOWN = "port's token service isn't responding. You're still signed in, so try again shortly.";
@@ -56,6 +59,16 @@ export function parseService(raw) {
   }
   const plain = url.protocol === 'https:' && url.pathname === '/' && !url.username && !url.password && !url.search && !url.hash;
   return plain ? url.origin : null;
+}
+
+/** The reply for the release's `token-service.json`; `0` stands for no reply. */
+export function serviceFileReply(status, body) {
+  if (status === 200) {
+    const { url } = object(body);
+    const serviceUrl = typeof url === 'string' ? parseService(url) : null;
+    return serviceUrl ? { kind: 'ok', serviceUrl } : { kind: 'missing' };
+  }
+  return { kind: status === 404 ? 'missing' : 'unreachable' };
 }
 
 export function resolveDataDir(flag, env) {
@@ -244,7 +257,7 @@ export async function withLock(dir, action, waitMs = LOCK_WAIT_MS) {
   }
 }
 
-/** `serviceUrl` is only read by `signIn`: a session keeps the service it signed in with, so nothing can redirect its tokens. The other endpoints, clock and waits are parameters for tests. */
+/** `serviceUrl` is only read by `signIn`, which looks it up when unset: a session keeps the service it signed in with, so nothing can redirect its tokens. The other endpoints, clock and waits are parameters for tests. */
 export function createClient({
   dataDir,
   serviceUrl = null,
@@ -362,8 +375,15 @@ export function createClient({
 
   const status = async () => signedInLine(await signedInLogin());
 
+  async function lookUpService() {
+    const reply = await request(`${githubUrl}${SERVICE_FILE_PATH}`, { method: 'GET' });
+    const result = serviceFileReply(reply.status, reply.body);
+    if (result.kind === 'ok') return result.serviceUrl;
+    throw new Failure(EXIT.noService, result.kind === 'missing' ? SERVICE_MISSING : SERVICE_UNREACHABLE);
+  }
+
   async function signIn() {
-    if (!text(serviceUrl)) throw new Failure(EXIT.usage, NO_SERVICE);
+    const service = text(serviceUrl) ? serviceUrl : await lookUpService();
     const { status: code, body } = await request(`${githubUrl}/login/device/code`, { body: { client_id: CLIENT_ID } });
     const b = object(body);
     if (code !== 200 || !text(b.device_code) || !text(b.user_code) || !text(b.verification_uri)) {
@@ -371,7 +391,7 @@ export function createClient({
     }
     const expiresIn = typeof b.expires_in === 'number' ? b.expires_in : 900;
     await writeJsonFile(pendingFile, {
-      serviceUrl,
+      serviceUrl: service,
       deviceCode: b.device_code,
       userCode: b.user_code,
       verificationUri: b.verification_uri,
@@ -466,7 +486,7 @@ export function createClient({
   return { status, signedInLogin, signIn, waitSignIn, signOut, session, token };
 }
 
-const USAGE = 'Usage: github-token.mjs <sign-in --service <https address> | sign-in --wait | status [--json] | sign-out | token --repo <owner/name> [--json]> [--data <dir>]';
+const USAGE = 'Usage: github-token.mjs <sign-in [--service <https address>] | sign-in --wait | status [--json] | sign-out | token --repo <owner/name> [--json]> [--data <dir>]';
 
 export function parseArgs(argv) {
   const args = { command: argv[0], wait: false, json: false, repo: undefined, data: undefined, service: undefined };

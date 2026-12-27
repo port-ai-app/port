@@ -23,13 +23,15 @@ Run each command as written, one call each, and show the operator what it prints
 
    Exit 0 means already signed in: say so and stop. Exit 4 means signed out: carry on.
 
-2. Ask the operator for the address of port's token service, unless they gave it with this command. It has no default. Never guess it or take it from a repository's files. Start the sign-in with it in place of `<address>`:
+2. Start the sign-in. The tool looks up the address of port's token service itself, so don't ask for it. Only if the operator gave an address with this command, add `--service "<address>"`.
 
    ```bash
-   node "${CLAUDE_PLUGIN_ROOT}/tools/github-token.mjs" sign-in --service "<address>" --data "${CLAUDE_PLUGIN_DATA}"
+   node "${CLAUDE_PLUGIN_ROOT}/tools/github-token.mjs" sign-in --data "${CLAUDE_PLUGIN_DATA}"
    ```
 
-   Show the operator the link and the code **in your reply**, before running anything else.
+   - Exit 0: show the operator the link and the code **in your reply**, before running anything else.
+   - Exit 8: the lookup failed. Show the message and ask whether to retry or give an address, then run the command again accordingly. Never guess it or take it from a repository's files.
+   - Any other exit: show the message and stop.
 
 3. Wait for the approval. Run this with a Bash timeout of 240000 ms, because it can outlast the default and a killed call loses the approved sign-in:
 
